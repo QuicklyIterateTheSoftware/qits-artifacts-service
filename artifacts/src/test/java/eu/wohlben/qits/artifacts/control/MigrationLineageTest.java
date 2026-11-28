@@ -218,19 +218,20 @@ class MigrationLineageTest {
     assertTrue(refused.getMessage().toUpperCase(Locale.ROOT).contains("BLOB"), refused.getMessage());
 
     // V7 (qits-2248): the chunk table is segmented, which is what lets a gc sweep give disk back —
-    // a delete frees nothing on disk, a dropped partition does. A chain from empty ends with the
-    // library's current shape: blob_chunk a LIST-partitioned parent, the one-row blob_segment naming
-    // the open segment, and that segment's partition there to take the first upload. The extra
-    // blob_chunk_0 is the upgrade's partition for pre-segment chunks, empty on a fresh install.
-    assertEquals(1, tableCount("blob_segment"), "blob_segment");
+    // a delete frees nothing on disk, a dropped partition does. V8 (qits-2791): the open segment is
+    // derived from the partitions, so the one-row blob_segment V7 created is gone and a cache
+    // truncate has nothing to take. A chain from empty ends with the library's current shape:
+    // blob_chunk a LIST-partitioned parent whose highest partition is the open segment, there to
+    // take the first upload. The extra blob_chunk_0 is the upgrade's partition for pre-segment
+    // chunks, empty on a fresh install.
+    assertEquals(0, tableCount("blob_segment"), "blob_segment");
     assertEquals(
         1,
         count(
             "select count(*) from pg_partitioned_table p join pg_class c on c.oid = p.partrelid"
                 + " where c.relname = 'blob_chunk' and p.partstrat = 'l'"),
         "blob_chunk is list-partitioned");
-    assertEquals(1, count("select count(*) from blob_segment"), "exactly one open segment");
-    assertEquals(1, count("select segment from blob_segment"), "segment 1 is the open one");
+    assertEquals(1, count("select blob_open_segment()"), "segment 1, the highest, is the open one");
     assertEquals(
         List.of("blob_chunk_0", "blob_chunk_1"),
         strings(
@@ -278,6 +279,42 @@ class MigrationLineageTest {
     // The cascade survives the rename: deleting a content still takes its chunks, in any segment.
     execute("delete from blob_content");
     assertEquals(0, count("select count(*) from blob_chunk"));
+  }
+
+  @Test
+  void theDerivedOpenSegmentFollowsThePartitionsAndSurvivesATruncate() throws SQLException {
+    // The path a deployed store takes to V8 (qits-2791): V7 applied, the store rolled once (a
+    // partition attached, the row moved), then V8. The open segment is then the highest partition,
+    // read from the catalog, so a truncate of the blob tables, the one that took blob_segment's row
+    // on 2026-11-28 (qits-2789), leaves a writer naming no segment still landing in the open one.
+    migrateTo("7");
+    execute("create table blob_chunk_2 partition of blob_chunk for values in (2)");
+    execute("update blob_segment set segment = 2");
+    execute(
+        "insert into blob_content (content_id, state, started_at) values"
+            + " ('00000000-0000-0000-0000-000000000001', 'PROMOTED', now())");
+
+    Flyway.configure()
+        .dataSource(dataSource)
+        .locations("classpath:db/artifacts/postgresql")
+        .load()
+        .migrate();
+
+    assertEquals(0, tableCount("blob_segment"), "V8 drops blob_segment");
+    assertEquals(2, count("select blob_open_segment()"), "the highest partition is the open one");
+    execute(
+        "insert into blob_chunk (content_id, seq, bytes) values"
+            + " ('00000000-0000-0000-0000-000000000001', 0, '\\x01')");
+    assertEquals(1, count("select count(*) from blob_chunk_2"));
+
+    execute("truncate blob, blob_content, blob_chunk");
+    execute(
+        "insert into blob_content (content_id, state, started_at) values"
+            + " ('00000000-0000-0000-0000-000000000002', 'PROMOTED', now())");
+    execute(
+        "insert into blob_chunk (content_id, seq, bytes) values"
+            + " ('00000000-0000-0000-0000-000000000002', 0, '\\x02')");
+    assertEquals(1, count("select count(*) from blob_chunk_2"), "a truncate leaves it storing");
   }
 
   @Test

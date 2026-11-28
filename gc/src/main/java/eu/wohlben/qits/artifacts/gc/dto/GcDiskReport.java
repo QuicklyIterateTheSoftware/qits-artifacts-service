@@ -15,7 +15,7 @@ package eu.wohlben.qits.artifacts.gc.dto;
  *
  * <p><b>Two sizes, on purpose.</b> {@code blobTablesBytes*} is the blob tables' own on-disk size —
  * every chunk partition with its TOAST and index, plus {@code blob}, {@code blob_content} and {@code
- * blob_segment} — and is what compaction is accountable for. {@code databaseBytes*} is the whole
+ * blob_segment} where it still exists — and is what compaction is accountable for. {@code databaseBytes*} is the whole
  * database as the volume sees it, which other tables move too, so the two need not agree.
  *
  * <p>The receipt carries this as {@code null} when no compaction figure exists: the run aborted
