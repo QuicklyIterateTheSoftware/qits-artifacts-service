@@ -30,6 +30,8 @@ class MavenKeepClosureTest {
   private final Map<String, byte[]> poms = new HashMap<>();
   private final Map<String, byte[]> sboms = new HashMap<>();
   private final Set<String> unreadable = new HashSet<>();
+  private final Map<String, byte[]> descriptors = new HashMap<>();
+  private final Set<String> unreadableJars = new HashSet<>();
   private final Set<String> hosted = new HashSet<>();
 
   @Test
@@ -383,7 +385,83 @@ class MavenKeepClosureTest {
     assertEquals(Set.of("g:no-purl:2.0", "g:nested:3.0"), named);
   }
 
+  @Test
+  void theDeploymentArtifactAKeptExtensionsDescriptorNamesIsReachedAndAnOlderOneIsNot() {
+    // qits-2800. qits-eventstream:2026.1127.60632 is pinned on main; its jar's descriptor names
+    // qits-eventstream-deployment at the same version, which no pom and no SBOM names. It went at
+    // the belt of two on 2026-11-27, under five services' clean builds.
+    hosted(
+        "qits-eventstream:2026.1127.60632",
+        "qits-eventstream-deployment:2026.1127.60632",
+        "qits-eventstream-deployment:2026.1126.192104");
+    pom("qits-eventstream:2026.1127.60632", "");
+    sbom("qits-eventstream:2026.1127.60632", purl("external", "1.0"));
+    pom("qits-eventstream-deployment:2026.1127.60632", "");
+    pom("qits-eventstream-deployment:2026.1126.192104", "");
+    descriptor(
+        "qits-eventstream:2026.1127.60632",
+        "deployment-artifact=" + G + "\\:qits-eventstream-deployment\\:2026.1127.60632\n"
+            + "requires-quarkus-version=[3.40,)\n");
+
+    Map<String, String> reached = closed(Set.of(c("qits-eventstream:2026.1127.60632")));
+
+    assertEquals(
+        Map.of(
+            c("qits-eventstream-deployment:2026.1127.60632"),
+            MavenKeepClosure.DEPLOYMENT_OF + c("qits-eventstream:2026.1127.60632")),
+        reached);
+  }
+
+  @Test
+  void aDeploymentArtifactWithAClassifierAndTypeIsReadByItsGroupArtifactAndVersion() {
+    hosted("ext:1.0", "ext-deployment:1.0");
+    pom("ext:1.0", "");
+    pom("ext-deployment:1.0", "");
+    descriptor("ext:1.0", "deployment-artifact=" + G + ":ext-deployment::jar:1.0\n");
+
+    assertEquals(Set.of(c("ext-deployment:1.0")), closed(Set.of(c("ext:1.0"))).keySet());
+  }
+
+  @Test
+  void aDescriptorWithNoDeploymentArtifactNamesNothing() {
+    hosted("ext:1.0", "ext-deployment:1.0");
+    pom("ext:1.0", "");
+    descriptor("ext:1.0", "requires-quarkus-version=[3.40,)\n");
+
+    assertEquals(Map.of(), closed(Set.of(c("ext:1.0"))));
+  }
+
+  @Test
+  void aDeploymentArtifactThatIsNotACoordinateIsIncomplete() {
+    // It would be the one line naming what every consumer's build resolves: not reading it is not
+    // "no edge", it is a gap.
+    hosted("ext:1.0");
+    pom("ext:1.0", "");
+    descriptor("ext:1.0", "deployment-artifact=ext-deployment\n");
+
+    MavenKeepClosure.Incomplete gap = incomplete(Set.of(c("ext:1.0")));
+
+    assertEquals(c("ext:1.0"), gap.coordinate());
+    assertTrue(gap.reason().contains("not groupId:artifactId:version"), gap.reason());
+  }
+
+  @Test
+  void aJarThatCannotBeReadStopsTheWalkAtTheCoordinateItBelongsTo() {
+    hosted("ext:1.0");
+    pom("ext:1.0", "");
+    unreadableJars.add(c("ext:1.0"));
+
+    MavenKeepClosure.Incomplete gap = incomplete(Set.of(c("ext:1.0")));
+
+    assertEquals(c("ext:1.0"), gap.coordinate());
+    assertTrue(gap.reason().contains(MavenKeepClosure.EXTENSION_DESCRIPTOR), gap.reason());
+  }
+
   // --- fixture -----------------------------------------------------------------------------------
+
+  private void descriptor(String coordinate, String properties) {
+    descriptors.put(c(coordinate), properties.getBytes(StandardCharsets.ISO_8859_1));
+  }
 
   private Map<String, String> closed(Set<String> seeds) {
     return assertInstanceOf(MavenKeepClosure.Closed.class, walk(seeds)).reached();
@@ -409,6 +487,14 @@ class MavenKeepClosureTest {
           @Override
           public byte[] sbom(String coordinate) {
             return sboms.get(coordinate);
+          }
+
+          @Override
+          public byte[] extensionDescriptor(String coordinate) throws IOException {
+            if (unreadableJars.contains(coordinate)) {
+              throw new IOException("jar blob missing");
+            }
+            return descriptors.get(coordinate);
           }
         });
   }

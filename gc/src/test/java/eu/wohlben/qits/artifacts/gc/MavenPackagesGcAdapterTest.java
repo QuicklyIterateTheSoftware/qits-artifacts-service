@@ -320,6 +320,54 @@ class MavenPackagesGcAdapterTest extends GcFixture {
   }
 
   @Test
+  void theDeploymentArtifactAKeptExtensionJarNamesIsKeptAndAnUnkeptOnesGoesWithIt()
+      throws Exception {
+    // qits-2800, through real rows and a real jar. qits-eventstream-deployment is named by no pom
+    // and no SBOM, only by the runtime jar's META-INF/quarkus-extension.properties; on 2026-11-27
+    // the belt of two was all that kept it, and the versions main still pinned through the runtime
+    // went. Now the pinned runtime keeps its deployment half, and an unkept runtime's goes with it.
+    maven();
+    for (String version : List.of("0.9.0", "1.0.0", "2.0.0", "3.0.0")) {
+      release(version, "pom", 0, daysAgo(400));
+      rowBytes(
+          releasePath(version, "jar"),
+          extensionJar(GROUP_ID + "\\:qits-eventstream-deployment\\:" + version),
+          daysAgo(400));
+      deploy("qits-eventstream-deployment", version, "");
+    }
+
+    GcStrategy.Plan plan = strategy.plan(census.take(), referencing(COORDINATE + "1.0.0"));
+
+    String deployment = GROUP_ID + ":qits-eventstream-deployment:";
+    assertEquals(
+        MavenKeepClosure.DEPLOYMENT_OF + COORDINATE + "1.0.0",
+        ruleFor(plan.kept(), deployment + "1.0.0"));
+    assertEquals(
+        MavenKeepClosure.DEPLOYMENT_OF + COORDINATE + "3.0.0",
+        ruleFor(plan.kept(), deployment + "3.0.0"));
+    assertEquals(
+        List.of(deployment + "0.9.0", COORDINATE + "0.9.0"), identities(plan.dead()));
+  }
+
+  @Test
+  void aJarWhoseBytesCannotBeReadCondemnsNothingMavenThatRun() throws Exception {
+    // Fail closed, as for a pom: the jar is where an extension names what its consumers resolve.
+    maven();
+    for (String version : List.of("1.0.0", "2.0.0", "3.0.0")) {
+      release(version, "pom", 0, daysAgo(400));
+    }
+    missingBlobRow(releasePath("3.0.0", "jar"), daysAgo(400));
+
+    GcStrategy.Plan plan = strategy.plan(census.take(), GcPins.none());
+
+    assertEquals(List.of(), plan.dead(), "a partial closure is never a deletion");
+    String rule = ruleFor(plan.kept(), COORDINATE + "1.0.0");
+    assertTrue(rule.startsWith("maven collects nothing this run"), rule);
+    assertTrue(rule.contains(COORDINATE + "3.0.0"), "names the coordinate: " + rule);
+    assertTrue(rule.contains(MavenKeepClosure.EXTENSION_DESCRIPTOR), "and the reason: " + rule);
+  }
+
+  @Test
   void aRowWhosePathThisLayoutCannotReadIsNeverCollected() throws Exception {
     // A path that is not <group>/<artifact>/<version>/<file> is its own identity under its own path
     // spelling, which makes it the one identity here that is a FILE rather than a version. This
@@ -799,6 +847,21 @@ class MavenPackagesGcAdapterTest extends GcFixture {
             "<groupId>" + GROUP_ID + "</groupId><artifactId>" + artifactId + "</artifactId>"
                 + "<version>" + version + "</version>" + pomBody),
         daysAgo(400));
+  }
+
+  /** A jar holding a Quarkus extension descriptor that names {@code deploymentArtifact}. */
+  private static byte[] extensionJar(String deploymentArtifact) throws IOException {
+    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+    try (java.util.zip.ZipOutputStream jar = new java.util.zip.ZipOutputStream(bytes)) {
+      jar.putNextEntry(new java.util.zip.ZipEntry("META-INF/MANIFEST.MF"));
+      jar.write("Manifest-Version: 1.0\n".getBytes(StandardCharsets.UTF_8));
+      jar.putNextEntry(new java.util.zip.ZipEntry("eu/wohlben/qits/eventstream/QitsEvent.class"));
+      jar.write(deploymentArtifact.getBytes(StandardCharsets.UTF_8));
+      jar.putNextEntry(new java.util.zip.ZipEntry(MavenKeepClosure.EXTENSION_DESCRIPTOR));
+      jar.write(
+          ("deployment-artifact=" + deploymentArtifact + "\n").getBytes(StandardCharsets.ISO_8859_1));
+    }
+    return bytes.toByteArray();
   }
 
   private static byte[] pomXml(String body) {

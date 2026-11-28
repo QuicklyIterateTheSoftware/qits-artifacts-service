@@ -30,6 +30,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipInputStream;
 
 /**
  * The platform's own maven repository, as facts — and the one type whose identity is <b>not</b> the
@@ -68,7 +71,8 @@ import java.util.TreeSet;
  *       GcPins#pinsMavenCoordinate}).
  *   <li><b>The closure</b> — the coordinate is reached from the seeds by {@link MavenKeepClosure}:
  *       named by the stored SBOM of a reached coordinate, the parent pom or an imported BOM of one,
- *       or a non-test dependency in the pom of one that has no SBOM. The seeds are the manifest
+ *       the deployment artifact a reached Quarkus extension's jar names (qits-2800), or a non-test
+ *       dependency in the pom of one that has no SBOM. The seeds are the manifest
  *       pins, the newest {@link OwnArtifactsStrategy#RELEASES_KEPT} releases of every {@code
  *       (groupId, artifactId)}, and the snapshot sets kept below; the walk runs to a fixpoint.
  *   <li><b>The belt</b> — the newest {@link OwnArtifactsStrategy#RELEASES_KEPT} releases of every
@@ -344,8 +348,9 @@ public class MavenPackagesGcAdapter implements GcTypeAdapter {
   }
 
   /**
-   * The closure's view of this store: each coordinate's {@code .pom} and its SBOM, located once per
-   * plan and read only when the walk reaches the coordinate.
+   * The closure's view of this store: each coordinate's {@code .pom}, its main {@code .jar} and its
+   * SBOM, located once per plan and read only when the walk reaches the coordinate. The jar is read
+   * for one entry only, the Quarkus extension descriptor ({@link #descriptorIn}).
    *
    * <p>The pom is the file a client would resolve for the coordinate — {@code
    * <artifactId>-<version>.pom} in its version directory, the timestamped spelling for a
@@ -356,20 +361,25 @@ public class MavenPackagesGcAdapter implements GcTypeAdapter {
    */
   private MavenKeepClosure.Documents documents(List<GcCandidate> candidates) {
     Map<String, String> poms = new HashMap<>();
+    Map<String, String> jars = new HashMap<>();
     Set<String> names = new LinkedHashSet<>();
     for (GcCandidate candidate : candidates) {
       names.add(candidate.repository());
     }
     for (String repository : names) {
       for (MavenArtifact row :
-          artifacts.<MavenArtifact>list("repository = ?1 and path like ?2", repository, "%.pom")) {
+          artifacts.<MavenArtifact>list(
+              "repository = ?1 and (path like ?2 or path like ?3)", repository, "%.pom", "%.jar")) {
         MavenLayout.ArtifactPath parsed = MavenLayout.parse(row.path);
         if (parsed == null) {
           continue;
         }
         String identity = identityOf(parsed, row.path);
-        if (parsed.file().equals(parsed.artifactId() + "-" + versionOf(identity) + ".pom")) {
+        String stem = parsed.artifactId() + "-" + versionOf(identity);
+        if (parsed.file().equals(stem + ".pom")) {
           poms.putIfAbsent(identity, row.blobId);
+        } else if (parsed.file().equals(stem + ".jar")) {
+          jars.putIfAbsent(identity, row.blobId);
         }
       }
     }
@@ -387,7 +397,61 @@ public class MavenPackagesGcAdapter implements GcTypeAdapter {
       public byte[] sbom(String coordinate) throws IOException {
         return read(sboms.get(coordinate));
       }
+
+      @Override
+      public byte[] extensionDescriptor(String coordinate) throws IOException {
+        return descriptorIn(jars.get(coordinate));
+      }
     };
+  }
+
+  /**
+   * The {@link MavenKeepClosure#EXTENSION_DESCRIPTOR} entry of one jar blob, null for no blob or no
+   * such entry.
+   *
+   * <p>Streamed, never buffered whole: a jar is read entry by entry until the descriptor turns up,
+   * so the cost is the store's own jars once per plan (the whole maven store was 125 MB on
+   * 2026-11-28, most of it one toolchain archive that is not a jar). <b>Bytes that are not a zip are
+   * no descriptor</b> — {@link ZipInputStream} answers no entry, or a {@link ZipException}: nothing
+   * a class loader could read an extension from, so there is nothing for the walk to follow, and a
+   * jar like that must not freeze the type the way an unreadable blob rightly does. A blob the store
+   * cannot read, or one that ends mid-entry, is a throw, and the walk fails closed on it.
+   */
+  private byte[] descriptorIn(String blobId) throws IOException {
+    if (blobId == null) {
+      return null;
+    }
+    try (InputStream bytes = blobs.open(blobId);
+        ZipInputStream jar = new ZipInputStream(bytes)) {
+      ZipEntry entry;
+      while ((entry = nextEntry(jar)) != null) {
+        if (!MavenKeepClosure.EXTENSION_DESCRIPTOR.equals(entry.getName())) {
+          continue;
+        }
+        byte[] read = jar.readNBytes(MavenKeepClosure.MAX_DOCUMENT_BYTES + 1);
+        if (read.length > MavenKeepClosure.MAX_DOCUMENT_BYTES) {
+          throw new IOException(
+              "the "
+                  + MavenKeepClosure.EXTENSION_DESCRIPTOR
+                  + " in blob "
+                  + blobId
+                  + " is larger than "
+                  + MavenKeepClosure.MAX_DOCUMENT_BYTES
+                  + " bytes");
+        }
+        return read;
+      }
+      return null;
+    }
+  }
+
+  /** The next entry, or null at the end — and null too where the bytes stop being a zip. */
+  private static ZipEntry nextEntry(ZipInputStream jar) throws IOException {
+    try {
+      return jar.getNextEntry();
+    } catch (ZipException notAZip) {
+      return null;
+    }
   }
 
   /** One blob's bytes, null for no blob; a blob that cannot be read whole is a throw. */

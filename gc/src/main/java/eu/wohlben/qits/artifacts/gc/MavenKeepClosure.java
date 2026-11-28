@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
 import javax.xml.XMLConstants;
@@ -34,7 +35,7 @@ import org.xml.sax.SAXParseException;
  *
  * <p>The walk starts from the seeds {@link MavenPackagesGcAdapter#pinnedBy} hands it — the manifest
  * pins, the release belt and the snapshot belt — and, for every coordinate it reaches that this
- * store holds, follows three kinds of edge:
+ * store holds, follows four kinds of edge:
  *
  * <ol>
  *   <li><b>The coordinate's SBOM</b>, when one is stored: every component with a maven purl, or
@@ -49,6 +50,15 @@ import org.xml.sax.SAXParseException;
  *       has no SBOM</b>. A coordinate without a document is never a reason to delete what it
  *       uses; its direct dependencies stand in, and the walk supplies the transitive half by
  *       reaching each of them in turn.
+ *   <li><b>The {@code deployment-artifact} a Quarkus extension's jar names</b>, in its {@code
+ *       META-INF/quarkus-extension.properties}, always (qits-2800). Every consuming application's
+ *       build resolves it at the runtime's version, yet nothing else names it: no pom depends on
+ *       it, and no SBOM lists it — the runtime does not depend on its own build half, and a
+ *       consumer's document lists the runtime only. Without this edge {@code
+ *       qits-eventstream-deployment} was kept by the belt of two alone, and on 2026-11-27 the
+ *       versions {@code main} still pinned through {@code qits-eventstream} were collected from
+ *       under five services' clean builds. The descriptor is read, never a {@code -deployment}
+ *       name guessed: it is the file Quarkus itself reads.
  * </ol>
  *
  * <p><b>Internal means existing in this store.</b> A referenced coordinate this store does not hold
@@ -72,7 +82,8 @@ import org.xml.sax.SAXParseException;
  * <p>The closure is a keep-set, so an incomplete one is a deletion of whatever the missing part
  * would have named. Every way of not knowing therefore stops the walk and answers {@link
  * Incomplete} instead of a smaller map: a reached coordinate with no pom, a pom (its own or one it
- * inherits from) or a document whose bytes cannot be read, an SBOM that does not parse, and a
+ * inherits from), a document or a jar whose bytes cannot be read, an SBOM that does not parse, an
+ * extension descriptor whose {@code deployment-artifact} is not a coordinate, and a
  * version that stays unresolved
  * on a reference whose {@code groupId:artifactId} this store holds — a {@code ${property}} no
  * stored pom in the chain defines, a range, or a dependency nothing manages. An unresolvable version
@@ -112,6 +123,10 @@ final class MavenKeepClosure {
   static final String IMPORTED_BY = "BOM imported by the pom of ";
   static final String DEPENDENCY_OF = "dependency in the pom of ";
   static final String WHICH_HAS_NO_SBOM = " (which has no SBOM)";
+  static final String DEPLOYMENT_OF = "deployment artifact the Quarkus extension descriptor names in the jar of ";
+
+  /** Where a Quarkus extension's runtime jar names its deployment half. */
+  static final String EXTENSION_DESCRIPTOR = "META-INF/quarkus-extension.properties";
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -125,6 +140,12 @@ final class MavenKeepClosure {
 
     /** The stored SBOM's bytes, or null when no document exists for it. Throws when unreadable. */
     byte[] sbom(String coordinate) throws Exception;
+
+    /**
+     * The {@value #EXTENSION_DESCRIPTOR} entry of the coordinate's main jar, or null when it has no
+     * main jar or the jar carries no such entry. Throws when the jar's bytes cannot be read.
+     */
+    byte[] extensionDescriptor(String coordinate) throws Exception;
   }
 
   /** What a walk answers. */
@@ -255,6 +276,25 @@ final class MavenKeepClosure {
         }
         for (String component : components) {
           edges.add(new Edge(component, NAMED_BY_SBOM + coordinate));
+        }
+      }
+
+      byte[] descriptor;
+      try {
+        descriptor = documents.extensionDescriptor(coordinate);
+      } catch (Exception unreadable) {
+        throw new Gap(
+            coordinate,
+            "its jar could not be read for "
+                + EXTENSION_DESCRIPTOR
+                + " ("
+                + bounded(unreadable.toString())
+                + ")");
+      }
+      if (descriptor != null) {
+        String deployment = deploymentArtifact(coordinate, descriptor);
+        if (deployment != null) {
+          edges.add(new Edge(deployment, DEPLOYMENT_OF + coordinate));
         }
       }
 
@@ -506,6 +546,47 @@ final class MavenKeepClosure {
 
   private static String bounded(String text) {
     return text.length() <= 200 ? text : text.substring(0, 200) + "…";
+  }
+
+  // --- the Quarkus extension descriptor ---------------------------------------------------------
+
+  /**
+   * The {@code groupId:artifactId:version} a descriptor's {@code deployment-artifact} names, or null
+   * when it names none (a jar that is not an extension's runtime half, or one with no build half).
+   *
+   * <p>Quarkus spells it {@code groupId:artifactId[:classifier[:type]]:version}, colons escaped as
+   * {@code \:} in the properties file, which {@link Properties} undoes. A value that is
+   * not of that shape is a gap rather than no edge: it would be the one line naming what every
+   * consumer's build resolves, and a keep-set cannot skip a reference it failed to read.
+   */
+  private static String deploymentArtifact(String coordinate, byte[] descriptor) throws Gap {
+    Properties properties = new Properties();
+    try {
+      properties.load(new ByteArrayInputStream(descriptor));
+    } catch (Exception unparseable) {
+      throw new Gap(
+          coordinate,
+          "its " + EXTENSION_DESCRIPTOR + " does not parse (" + bounded(unparseable.toString()) + ")");
+    }
+    String value = properties.getProperty("deployment-artifact");
+    if (value == null || value.isBlank()) {
+      return null;
+    }
+    String[] parts = value.trim().split(":", -1);
+    String named =
+        parts.length < 3 || parts.length > 5
+            ? null
+            : join(parts[0].trim(), parts[1].trim(), parts[parts.length - 1].trim());
+    if (named == null) {
+      throw new Gap(
+          coordinate,
+          "its "
+              + EXTENSION_DESCRIPTOR
+              + " names deployment-artifact "
+              + bounded(value)
+              + ", which is not groupId:artifactId:version");
+    }
+    return named;
   }
 
   // --- the SBOM ----------------------------------------------------------------------------------

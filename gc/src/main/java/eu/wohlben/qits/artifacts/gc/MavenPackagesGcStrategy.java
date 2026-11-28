@@ -34,12 +34,13 @@ public class MavenPackagesGcStrategy extends OwnGcStrategy {
   static final String NOTE =
       "maven-packages keeps a release while something kept still needs it: a manifest pin on some"
           + " repository's main, the closure of the kept set (every hosted coordinate named by a"
-          + " kept coordinate's SBOM, its parent pom or imported BOMs, and — for a coordinate with"
-          + " no SBOM — its non-test pom dependencies), or the last 2 releases per artifact."
+          + " kept coordinate's SBOM, its parent pom or imported BOMs, the deployment artifact its"
+          + " jar's Quarkus extension descriptor names, and — for a coordinate with no SBOM — its"
+          + " non-test pom dependencies), or the last 2 releases per artifact."
           + " Everything else, releases included, goes at the window; the newest deployable set of"
-          + " every snapshot line is kept structurally. If the closure cannot be completed — a pom"
-          + " or SBOM unreadable, a version unresolvable — nothing maven is collected that run, and"
-          + " every line says why. See MavenPackagesGcAdapter.";
+          + " every snapshot line is kept structurally. If the closure cannot be completed — a pom,"
+          + " SBOM or jar unreadable, a version unresolvable — nothing maven is collected that run,"
+          + " and every line says why. See MavenPackagesGcAdapter.";
 
   @Inject MavenPackagesGcAdapter packages;
 

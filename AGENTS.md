@@ -586,7 +586,11 @@ collection" section is the contract; these are the rules that get "helpfully" re
   of every reached coordinate (transitive by construction; `SbomGcAdapter` keeps a document while its
   artifact is stored); **parent poms and imported BOMs**, which no SBOM lists, by following the
   stored `.pom`'s `<parent>` and `import`-scoped managed dependencies (`qits-githost-events` →
-  `qits-githost` is the live case); **unbumped consumers** by the manifest pins, unchanged. A
+  `qits-githost` is the live case); **an extension's deployment half**, which no pom or SBOM
+  names, by the `deployment-artifact` in the reached jar's `META-INF/quarkus-extension.properties`
+  (qits-2800: on 2026-11-27 the belt alone kept `qits-eventstream-deployment`, and versions five
+  services' `main` resolved were collected; an unreadable jar fails closed, bytes that are not a zip
+  name nothing); **unbumped consumers** by the manifest pins, unchanged. A
   coordinate with **no SBOM** falls back to its pom's non-test `<dependencies>` — never a reason to
   delete — with versions read from the pom's effective model (properties and `dependencyManagement`
   inherited through stored parents and imported BOMs, maven's precedence): most stored poms predate
