@@ -65,3 +65,7 @@ health_path: /artifacts/q/health/ready
 # root, which sits under the primary route above. The shell's Api Docs viewer reads it off
 # /main-navigation and frames it for this repository.
 api-docs: /artifacts/q/swagger-ui
+
+# qits-2819: transitional, so this service reaches private ones while qits-2737 moves it; becomes
+# private in qits-2747. Remove both before qits-2737 closes.
+exposure: both
