@@ -232,6 +232,13 @@ Three things about the seam, none of them visible from either README alone:
 
 ### Reaching it from a client
 
+**`registry.qits.<domain>` is private** (qits-2747): served by the private and overlay edges only,
+at 100.96.0.1. Remote targets and the platform host reach it through their node tunnel `qits0`,
+localhost leases and private services through the overlay edge's VIP, workstations through the
+network-access companion. The public edge answers it 421. A device without the tunnel cannot pull,
+push or resolve anything here: join it by hand first (qits-network-access-service README, "Joining
+by hand"). The full caller list is at `exposure:` in `.config/qits/deployments.yml`.
+
 Over plain HTTP a client needs a one-time opt-in — this is deployment configuration, not something
 the registry can do for you. It disappears entirely behind a TLS-terminating gateway.
 

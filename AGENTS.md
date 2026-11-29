@@ -78,7 +78,10 @@ the class, which is the friendly half of this table.
 The machine surface is served under the `/artifacts` segment — the edge path-routes it verbatim on
 every host, so an unprefixed route is normally unreachable, on `qits-net` as much as through the
 edge. The **client** is the exception: this service has a host of its own,
-`registry.<env>.<domain>`, and the client is what that host serves at `/`.
+`registry.qits.<domain>`, and the client is what that host serves at `/`. **That host is private**
+(`exposure: private`, qits-2747): it resolves to the private edge, 100.96.0.1, and only the tunnel
+or the qits-private overlay reaches it. The public edge answers it 421. Every caller and its path is
+listed at `exposure:` in `.config/qits/deployments.yml`.
 
 | Prefix | Machinery | Moves with |
 |---|---|---|
@@ -99,8 +102,8 @@ edge. The **client** is the exception: this service has a host of its own,
 `/v2/` and the five named `/artifacts/<wire>/` prefixes only, `AdminWriteGuard` is JAX-RS and sees
 only `/artifacts/api`, and this repository declares no `quarkus.http.auth.permission` rule at all —
 `RegistryTokenEndpointTest` asserts all three, with the machine-token gate on. It sits inside
-`/artifacts` so that the one path is reachable both on qits-net (where CI steps address
-`dev-qits-artifacts:8080` and the edge is never involved) and through the edge's projection of the
+`/artifacts` so that the one path is reachable both at the wire alias on qits-private
+(`dev-qits-artifacts:8080`, where the edge is never involved) and through the edge's projection of the
 `routes: /artifacts,/v2` that `deployments.yml` declares. **`PublishGuard` challenges an anonymous
 `/v2` publish to use it**, since 2026-09-20: that surface's `Anonymous` state is
 `REFUSE_WITH_CHALLENGE`, and `RegistryChallenge.challenge` writes the `WWW-Authenticate` header
@@ -218,7 +221,9 @@ supported configuration with a documented behaviour — see the table in the REA
 `MaintenanceDependencyPins` (`GET /maintenance/api/pins`), `WorkspacesLaunchPins` (`GET
 /workspaces/api/pins`) and
 `ProjectsLaunchPins` (`GET /projects/api/pins`) are ports this repo
-also implements, as plain GETs on qits-net, and absent is *not* a supported configuration: they
+also implements, as GETs to each source's edge host (`https://<source>.qits.<domain>/…`) with this
+service's own `qits:system` bearer (qits-1410), resolved through the overlay edge from qits-private
+(qits-2747; from qits-net they timed out, qits-2812), and absent is *not* a supported configuration: they
 throw, and a run that cannot read a pin deletes nothing at all. All of them were decided rather than
 drifted into (the GC settlement's ⚖4, the P3D windows of 2026-09-04 for the third, and the
 effective-pin addendum of 2026-09-05 for the last two), and all

@@ -14,8 +14,9 @@ application: qits-artifacts
 routes: /artifacts,/v2
 
 # The DNS label of that host. Explicit because the derived one would be `artifacts` (the application
-# name minus its qits- prefix), and `registry.<env>.<domain>` is the name docker already resolves
-# every image reference against — one public name for the plane rather than two for one service.
+# name minus its qits- prefix), and `registry.qits.<domain>` is the name docker already resolves
+# every image reference against — one name for the plane rather than two for one service. Since
+# qits-2747 that name is private: it resolves to the private edge (100.96.0.1, see `exposure:`).
 host: registry
 
 # Where this application hangs in the sidebar: under the four kinds of repository that publish
@@ -66,6 +67,39 @@ health_path: /artifacts/q/health/ready
 # /main-navigation and frames it for this repository.
 api-docs: /artifacts/q/swagger-ui
 
-# qits-2819: transitional, so this service reaches private ones while qits-2737 moves it; becomes
-# private in qits-2747. Remove both before qits-2737 closes.
-exposure: both
+# PRIVATE (qits-2747, umbrella qits-2737): served by qits-edge-private and qits-edge-overlay only,
+# reached through the WireGuard tunnel or the qits-private overlay. A service sits on exactly one
+# network (qits-2174); this one was public because every docker daemon of the estate pulled its
+# images through the public edge. Every caller now resolves registry.qits.<domain> through the
+# private edge's DNS:
+#   - remote targets' dockerd and buildkitd (lease images, runner rollover, CI image pushes and
+#     pulls) and the CI step containers on them (maven, npm, docs, image publish), through the
+#     node tunnel qits0 to 100.96.0.1;
+#   - the platform host's dockerd (every swarm deploy's image pull, localhost lease images, the
+#     host runner's rollover), through the host's own qits0 since qits-2777;
+#   - localhost leases (desk, agent, workspace, CI) and the private services (qits-ci's pin and
+#     presence reads, the orchestrator's GC, qits-maintenance, qits-deployments' purge,
+#     qits-containers), through the overlay edge's VIP on qits-private;
+#   - the transitional `both` services (idp, events, observability's sourcemaps), on qits-private;
+#   - workstations (mvn, npm, docker, `qits network-access up`), through the network-access
+#     companion (qits-2810);
+#   - browsers (the landing app's @routes, @contracts and docs reads), through the tunnel.
+# What it dials itself (idp, observability, the five GC pin sources at their edge hosts) resolves
+# through the overlay edge from qits-private. The public edge answers `registry` as withdrawn (421),
+# and HostRecords rewrites registry.qits.<domain> to the tunnel address.
+#
+# A DEVICE WITHOUT THE TUNNEL CANNOT PULL, PUSH OR RESOLVE anything here: no public read path is
+# kept. A new node or device joins by hand first (qits-network-access-service README, "Joining by
+# hand"); a new target's install line waits for the tunnel before its `docker login`.
+#
+# Its database, qits_artifacts (every image layer, jar, package, binary and docs bundle, as rows),
+# moves to the private Postgres, qits-oci-postgresql-private, with its data, verified, at the first
+# deploy that carries this line (qits-2175, streamed since qits-2808). The service is stopped for
+# the copy, so for those minutes nothing can pull, push, resolve or deploy; running services keep
+# running. Start-first does not apply to that deploy: the move scales the old task to zero before
+# it copies, and the successor starts on the moved database.
+#
+# Revert: set `both` again (or delete this line), which moves qits_artifacts back to the public
+# server with the service, in the same stopped copy. The rollback API alone puts the code back,
+# never the data (qits-2779): an earlier version starts on the private database where it is.
+exposure: private
