@@ -65,7 +65,7 @@
              above. -->
         <qits.arch-rules.version>2026.1130.202517</qits.arch-rules.version>
         <!-- The v7 id generator (qits-2910): Ids.newId() mints a time-ordered UUID. -->
-        <qits.id-core.version>2026.1130.202517</qits.id-core.version>
+        <qits.id-core.version>2026.1130.221817</qits.id-core.version>
         <!-- qits-http-core: QitsHttpClients.wrap puts a CLIENT span and X-Qits-Caller on every
              outbound java.net.http.HttpClient this repo builds to another qits service, the same
              way quarkus-opentelemetry already does for the REST client. Published by
