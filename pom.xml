@@ -119,7 +119,7 @@
              2026.829.201505 is what makes a recorded request carry the STATUS the mock answered
              with, which is the half TokenValidationBootstrapIT's far-side edge label needs: a
              method and a path say the keys were asked for, the status says they were served. -->
-        <qits.service-mock.version>2026.1106.507</qits.service-mock.version>
+        <qits.service-mock.version>2026.1130.221817</qits.service-mock.version>
         <!-- pact-jvm, the version every provider and consumer on the estate uses, so a pact is
              written and read the same way at both ends (qits-1149). Consumer half: the pacts this
              service makes against the six pin sources and the idp (contracts/consumer). Provider
@@ -145,7 +145,7 @@
         <qits.ci-golden-masters.version>2026.1119.60052</qits.ci-golden-masters.version>
         <qits.maintenance-golden-masters.version>2026.1126.192119</qits.maintenance-golden-masters.version>
         <qits.workspaces-golden-masters.version>2026.1126.230805</qits.workspaces-golden-masters.version>
-        <qits.projects-golden-masters.version>2026.1128.215603</qits.projects-golden-masters.version>
+        <qits.projects-golden-masters.version>2026.1130.200048</qits.projects-golden-masters.version>
         <qits.idp-golden-masters.version>2026.1127.193523</qits.idp-golden-masters.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <maven.compiler.release>25</maven.compiler.release>
