@@ -73,6 +73,11 @@
             <artifactId>qits-http-core</artifactId>
         </dependency>
         <dependency>
+            <!-- Ids.newId() mints newRunId() (qits-2910). -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>qits-id-core</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-junit5</artifactId>
             <scope>test</scope>

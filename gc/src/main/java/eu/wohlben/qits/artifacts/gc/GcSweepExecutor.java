@@ -10,6 +10,7 @@ import eu.wohlben.qits.artifacts.gc.dto.GcSweepOutcome;
 import eu.wohlben.qits.artifacts.gc.dto.GcSweepReport;
 import eu.wohlben.qits.artifacts.gc.dto.GcTypeSweepResult;
 import eu.wohlben.qits.artifacts.gc.dto.GcUntouchablePool;
+import eu.wohlben.qits.id.Ids;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -22,7 +23,6 @@ import java.util.Collection;
 import java.util.TreeMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * The executed sweep: what the dry-run reports, done — plan, delete what the plan finds dead, unlink
@@ -326,7 +326,7 @@ public class GcSweepExecutor {
   }
 
   private static String newRunId() {
-    return UUID.randomUUID().toString();
+    return Ids.newId().toString();
   }
 
   /**

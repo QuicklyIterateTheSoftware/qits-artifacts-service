@@ -211,6 +211,10 @@ One top-level package with a subpackage kept deliberately apart from it, plus th
 subtypes) rather than the monorepo's `domain/error/*`. It always did — this is one of the few
 places where the duplicate-now register in `migration-plan.md` §5 was already satisfied at import.
 
+New ids are UUIDv7: mint them with `eu.wohlben.qits.id.Ids.newId()`; a SQL backfill that mints ids
+uses `uuidv7()`. `UUID.randomUUID()` only for secrets, nonces or kept prefixes, under `@RandomUuid`
+(qits-2910).
+
 ## Adding a dependency on another context
 
 Don't. Declare a port in the package that needs it, inject it as `Instance<T>`, and make absent a
