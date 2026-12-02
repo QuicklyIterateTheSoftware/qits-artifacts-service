@@ -132,7 +132,7 @@
         <qits.docs-service-pacts-qits-artifacts-service.version>2026.1010.143012</qits.docs-service-pacts-qits-artifacts-service.version>
         <qits.ci-service-pacts-qits-artifacts-service.version>2026.1019.100328</qits.ci-service-pacts-qits-artifacts-service.version>
         <qits.bootstrap-cli-pacts-qits-artifacts-service.version>2026.1023.225504</qits.bootstrap-cli-pacts-qits-artifacts-service.version>
-        <qits.maintenance-service-pacts-qits-artifacts-service.version>2026.1126.192119</qits.maintenance-service-pacts-qits-artifacts-service.version>
+        <qits.maintenance-service-pacts-qits-artifacts-service.version>2026.1201.193959</qits.maintenance-service-pacts-qits-artifacts-service.version>
         <qits.orchestrator-service-pacts-qits-artifacts-service.version>2026.1123.72319</qits.orchestrator-service-pacts-qits-artifacts-service.version>
         <qits.platform-access-monorepo-pacts-qits-artifacts-service.version>2026.1113.220814</qits.platform-access-monorepo-pacts-qits-artifacts-service.version>
         <qits.deployments-service-pacts-qits-artifacts-service.version>2026.1107.180656</qits.deployments-service-pacts-qits-artifacts-service.version>
@@ -143,9 +143,9 @@
              every other pin; do not hand-edit them to chase a release. -->
         <qits.deployments-golden-masters.version>2026.1128.140256</qits.deployments-golden-masters.version>
         <qits.ci-golden-masters.version>2026.1119.60052</qits.ci-golden-masters.version>
-        <qits.maintenance-golden-masters.version>2026.1126.192119</qits.maintenance-golden-masters.version>
+        <qits.maintenance-golden-masters.version>2026.1201.193959</qits.maintenance-golden-masters.version>
         <qits.workspaces-golden-masters.version>2026.1126.230805</qits.workspaces-golden-masters.version>
-        <qits.projects-golden-masters.version>2026.1130.200048</qits.projects-golden-masters.version>
+        <qits.projects-golden-masters.version>2026.1201.221321</qits.projects-golden-masters.version>
         <qits.idp-golden-masters.version>2026.1127.193523</qits.idp-golden-masters.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <maven.compiler.release>25</maven.compiler.release>
