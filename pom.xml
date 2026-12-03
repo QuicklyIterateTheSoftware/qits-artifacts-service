@@ -146,7 +146,7 @@
         <qits.maintenance-golden-masters.version>2026.1201.193959</qits.maintenance-golden-masters.version>
         <qits.workspaces-golden-masters.version>2026.1126.230805</qits.workspaces-golden-masters.version>
         <qits.projects-golden-masters.version>2026.1201.221321</qits.projects-golden-masters.version>
-        <qits.idp-golden-masters.version>2026.1127.193523</qits.idp-golden-masters.version>
+        <qits.idp-golden-masters.version>2026.1202.215958</qits.idp-golden-masters.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
