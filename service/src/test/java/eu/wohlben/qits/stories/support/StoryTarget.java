@@ -53,7 +53,7 @@ public final class StoryTarget {
     this.root = root.endsWith("/") ? root : root + "/";
   }
 
-  /** The host root — the SPA, and the base a browser story navigates to. */
+  /** The host root. */
   public String root() {
     return root;
   }

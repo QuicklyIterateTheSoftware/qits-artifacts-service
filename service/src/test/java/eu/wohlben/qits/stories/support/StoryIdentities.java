@@ -27,7 +27,7 @@ public final class StoryIdentities {
 
   /**
    * The {@code Authorization} value of {@code subject} holding {@code roles}, minted by the mock
-   * idp the packaged process trusts. An hour, so a slow browser story never outlives it.
+   * idp the packaged process trusts. An hour, so a slow story never outlives it.
    */
   public static String bearer(String subject, String... roles) {
     return "Bearer "

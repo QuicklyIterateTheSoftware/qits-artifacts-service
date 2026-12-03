@@ -330,11 +330,9 @@ class DocsRegistryTest {
   }
 
   @Test
-  void anUnknownFileIsAPlainTextFourHundredAndFourNeverTheSpasHtml() {
+  void anUnknownFileIsAPlainTextFourHundredAndFourNeverHtml() {
     // The consumer is assembling a website, so an HTML body under a missing asset is the one thing a
-    // browser would render in place of the page asked for. Quinoa's catch-all is what would do it,
-    // and quarkus.quinoa.ignored-path-prefixes naming /docs is what stops it — though under
-    // @QuarkusTest Quinoa is disabled entirely, so PackagedProcessIT is where that half is proved.
+    // browser would render in place of the page asked for.
     String salt = salt();
     String site = "ui-" + salt;
     try (DocsClient client = client()) {

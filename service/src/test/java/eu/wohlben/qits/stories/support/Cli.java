@@ -3,8 +3,6 @@ package eu.wohlben.qits.stories.support;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -45,14 +43,6 @@ public final class Cli {
   /** An explicit override for npm. */
   public static final String NPM_PROPERTY = "qits.userflows.npm";
 
-  /**
-   * Where Quinoa's <b>managed</b> node distribution was unpacked, when the build asked for one
-   * ({@code quarkus.quinoa.package-manager-install}). The pom points this at {@code
-   * ${project.basedir}/.quinoa/node}; the layout underneath is Quinoa's business and is therefore
-   * probed rather than assumed — see {@link #quinoaNpm()}.
-   */
-  public static final String QUINOA_NODE_DIR_PROPERTY = "qits.userflows.quinoa-node-dir";
-
   public static final String SKOPEO_PROPERTY = "qits.userflows.skopeo";
   public static final String CURL_PROPERTY = "qits.userflows.curl";
   public static final String TAR_PROPERTY = "qits.userflows.tar";
@@ -77,7 +67,7 @@ public final class Cli {
     return resolve("mvn").isPresent();
   }
 
-  /** npm: the override property, else Quinoa's managed node distribution, else {@code PATH}. */
+  /** npm: the override property, else {@code PATH}. */
   public static String npm() {
     return require("npm");
   }
@@ -137,7 +127,7 @@ public final class Cli {
   private static Supplier<Optional<String>> resolver(String tool) {
     return switch (tool) {
       case "mvn" -> () -> declared(MVN_PROPERTY).or(() -> onPath("mvn"));
-      case "npm" -> () -> declared(NPM_PROPERTY).or(Cli::quinoaNpm).or(() -> onPath("npm"));
+      case "npm" -> () -> declared(NPM_PROPERTY).or(() -> onPath("npm"));
       case "skopeo" -> () -> declared(SKOPEO_PROPERTY).or(() -> onPath("skopeo"));
       case "curl" -> () -> declared(CURL_PROPERTY).or(() -> onPath("curl"));
       case "tar" -> () -> declared(TAR_PROPERTY).or(() -> onPath("tar"));
@@ -148,9 +138,8 @@ public final class Cli {
   /**
    * A system property naming an executable. A property that is unset, blank or names something that
    * is not executable is <b>not</b> an error: the pom fills these unconditionally (with {@code
-   * ${maven.home}}, with a {@code .quinoa} directory that may not have been created), so an
-   * unusable value has to fall through to the next source rather than fail a machine that has the
-   * tool on {@code PATH} anyway.
+   * ${maven.home}}), so an unusable value has to fall through to the next source rather than fail
+   * a machine that has the tool on {@code PATH} anyway.
    */
   private static Optional<String> declared(String property) {
     String value = System.getProperty(property);
@@ -161,43 +150,6 @@ public final class Cli {
     return Files.isExecutable(candidate) && !Files.isDirectory(candidate)
         ? Optional.of(candidate.toAbsolutePath().toString())
         : Optional.empty();
-  }
-
-  /**
-   * npm from Quinoa's managed node distribution, if the build unpacked one.
-   *
-   * <p>The layout under the configured directory is Quinoa's and has changed between versions — the
-   * distribution is sometimes unpacked directly into it and sometimes into a versioned {@code
-   * node-vX.Y.Z-<platform>} child — so both shapes are probed one level deep rather than one being
-   * assumed. An {@code npm} that has no {@code node} beside it is rejected: the launcher script is
-   * a {@code node} invocation, so a distribution missing its interpreter would resolve here and
-   * then fail as an unreadable exit 1 inside a story.
-   */
-  private static Optional<String> quinoaNpm() {
-    String configured = System.getProperty(QUINOA_NODE_DIR_PROPERTY);
-    if (configured == null || configured.isBlank()) {
-      return Optional.empty();
-    }
-    Path root = Path.of(configured.strip());
-    if (!Files.isDirectory(root)) {
-      return Optional.empty();
-    }
-    List<Path> roots = new ArrayList<>();
-    roots.add(root);
-    try (var children = Files.list(root)) {
-      children.filter(Files::isDirectory).forEach(roots::add);
-    } catch (Exception unreadable) {
-      return Optional.empty();
-    }
-    for (Path base : roots) {
-      for (Path npm : List.of(base.resolve("bin").resolve("npm"), base.resolve("npm"))) {
-        Path node = npm.resolveSibling("node");
-        if (Files.isExecutable(npm) && Files.isExecutable(node)) {
-          return Optional.of(npm.toAbsolutePath().toString());
-        }
-      }
-    }
-    return Optional.empty();
   }
 
   /**

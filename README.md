@@ -47,14 +47,13 @@ the mirror's DAOs are live beans here. See "The pull-through mirror".
 |---|---|
 | `artifacts/` | What did not move out: the docs, daemon and SBOM registries (entities, persistence, services), the store explorer, the live blob census, the repository seeder, the three repository-type **profile beans** this service contributes (`DAEMON_BINARIES`, `DOCS`, `SBOMS`) — and the Flyway lineage. A library jar: no web, no JAX-RS. |
 | `gc/` | `eu.wohlben.qits.artifacts.gc` (+ `.dto`) — garbage collection: the pin-based own-artifacts engine, the per-type adapters, the planner, the reconciliation and the sweep, plus the two pin ports (`CdDeploymentPins`, `CiDaemonPins`) and their HTTP adapters. A *process* modelled from within this service, not artifacts domain. Depends on `artifacts` and, one way, never back. |
-| `service/` | `eu.wohlben.qits.artifacts.api` (the JAX-RS boundary), `eu.wohlben.qits.docs`, `eu.wohlben.qits.daemon` and `eu.wohlben.qits.sbom` (three raw Vert.x wires), and the SPA. The npm, maven and OCI wires are **not** written here any more — they arrive as beans on the qits-registries jars and register their own routes. |
-| `service/src/main/webui/` | The SPA submodule — an Angular app, built into the app by Quinoa and served at the **root** of this service's own host. Not Java, and not a Maven module. |
+| `service/` | `eu.wohlben.qits.artifacts.api` (the JAX-RS boundary), `eu.wohlben.qits.docs`, `eu.wohlben.qits.daemon` and `eu.wohlben.qits.sbom` (three raw Vert.x wires). The npm, maven and OCI wires are **not** written here any more — they arrive as beans on the qits-registries jars and register their own routes. |
 
 `artifacts/` and `gc/` are library jars; **`service/` is the application** — it carries
 `<packaging>quarkus</packaging>` and produces a process, as a JVM fast-jar or as a native binary:
 
     ./mvnw verify
-    java -jar service/target/quarkus-app/quarkus-run.jar   # :8080 — SPA /, blobs /artifacts/api/**,
+    java -jar service/target/quarkus-app/quarkus-run.jar   # :8080 — blobs /artifacts/api/**,
                                                            #         npm /artifacts/npm/**, maven /artifacts/maven/**,
                                                            #         docs /artifacts/docs/**, daemons /artifacts/daemons/**,
                                                            #         sboms /artifacts/sboms/**, images /v2/**
@@ -77,15 +76,7 @@ openapi, swagger-ui, a blob round trip, an image push/pull, an npm publish/insta
 deploy/resolve and the browse endpoints. It is the only place the route stacks are proved to
 coexist in one process, and the only thing that exercises zero-copy `sendFile` serving in a binary.
 
-`service/src/main/webui` is a submodule, so a fresh clone wants `git submodule update --init` before
-`./mvnw package`; without it Quinoa finds no `package.json`, disables itself with a warning, and the
-app ships with no client while the build stays green.
-
-The client no longer spells the segment at all. Its Angular `baseHref` is `/`, matching
-`quarkus.quinoa.ui-root-path` here, because this service has a **host of its own** —
-`registry.<env>.<domain>`, the name docker already resolves every image reference against — and the
-client is what that host serves at its root. The two still move together: the browser resolves asset
-urls against the document, not against anything the server knows.
+There is no UI here. The UI is qits-landing-app, and this service's own host root answers 404.
 
 The machine surfaces keep their prefixes. The edge path-routes `/artifacts` and `/v2` on every host
 and rewrites nothing, so there is no unprefixed form, on `qits-net` either.
@@ -166,13 +157,7 @@ is raw Vert.x at the host root, a literal in the code exactly as `/artifacts/npm
 the JAX-RS configuration moves it. `RegistryTest` is the only thing that would notice if it drifted.
 
 The corollary is that `/artifacts/v2` must serve **nothing**. A deployment that prefixes the
-registry is misconfigured, and a 404 is how a registry client is told "not a registry here" —
-answered with the SPA it gets `200 text/html` and no `Docker-Distribution-Api-Version` header, and
-reports something that names neither cause nor fix.
-
-`/v2` itself is in `quarkus.quinoa.ignored-path-prefixes` for the same reason turned around. The
-client is at `/` now, so its catch-all covers the whole host: without that entry a mistyped registry
-path would answer the page rather than a 404.
+registry is misconfigured, and a 404 is how a registry client is told "not a registry here".
 
 Storage is the blob store, unchanged: OCI addresses every layer, config and manifest as
 `sha256:<hex>`, which *is* `BlobStore`'s model, so layers dedupe globally with everything else. Two
@@ -884,7 +869,7 @@ GET /artifacts/api/store/summary                                         the who
 **`/repositories/daemons/daemons` reads oddly and is the design.** The daemon *wire* carries no
 repository segment — the seeded `daemons` row is the only namespace a publisher can reach — but the
 explorer's subject is an `artifact_repository` row throughout, repositories and then what is inside
-one. Giving this one type a second addressing scheme would make the SPA's drill-down a special case
+one. Giving this one type a second addressing scheme would make the UI's drill-down a special case
 for it, and the URL stays correct on the day a second namespace is a decision somebody takes.
 
 `GET /artifacts/api/mirror-upstreams` was a fifth route and is gone with its controller — which
@@ -1436,7 +1421,7 @@ it is a machine: the orchestrator authenticates as `qits:system` and never holds
 it is the same machine already allowed to run the sweep. Being a `POST` also
 puts it inside `AdminWriteGuard`, so once `qits.auth.machine.required` is on it needs the machine
 audience the sweep needs. Sending no body at all is unchanged in every respect, which
-is what the SPA and every operator recipe do, and the HTTP readers stay the fallback for them.
+is what the UI and every operator recipe do, and the HTTP readers stay the fallback for them.
 **The envelope grew from two members to four on 2026-09-04 and to six on 2026-09-05, and that is why
 this service shipped last in each of those rollouts**: an orchestrator still sending an older
 envelope supplies a partial keep-set, which is a source unanswered and a run that refuses. **It
@@ -2001,8 +1986,7 @@ presents at the edge, and is off under `%dev` and `%test`.
 `quarkus.http.enable-compression` is in the shipped `application.properties` and **cannot be moved to
 a deployment's environment**: it is `BUILD_AND_RUN_TIME_FIXED`, so an env var on the container is
 read, accepted and ignored, with no warning anywhere. The value that ships is the value that runs.
-The SPA bundle is 206 kB uncompressed and about 60 kB gzipped, and the explorer's JSON compresses
-harder still.
+The explorer's JSON compresses well.
 
 `quarkus.http.compress-media-types` is deliberately **left unset**. Setting it *replaces* Quarkus'
 default list rather than extending it, so naming one type would silently stop compressing the rest —

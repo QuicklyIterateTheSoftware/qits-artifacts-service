@@ -77,15 +77,14 @@ the class, which is the friendly half of this table.
 
 The machine surface is served under the `/artifacts` segment — the edge path-routes it verbatim on
 every host, so an unprefixed route is normally unreachable, on `qits-net` as much as through the
-edge. The **client** is the exception: this service has a host of its own,
-`registry.qits.<domain>`, and the client is what that host serves at `/`. **That host is private**
+edge. `/v2` is the exception (see below). This service has a host of its own,
+`registry.qits.<domain>`; its root `/` serves nothing (the UI is qits-landing-app). **That host is private**
 (`exposure: private`, qits-2747): it resolves to the private edge, 100.96.0.1, and only the tunnel
 or the qits-private overlay reaches it. The public edge answers it 421. Every caller and its path is
 listed at `exposure:` in `.config/qits/deployments.yml`.
 
 | Prefix | Machinery | Moves with |
 |---|---|---|
-| `/` | the Angular SPA, built and served by Quinoa from the `src/main/webui` submodule | `quarkus.quinoa.ui-root-path` **and** the client's own `baseHref` |
 | `/artifacts/api/**` | JAX-RS | `quarkus.rest.path` |
 | `/artifacts/q/**` | Quarkus' non-application root (openapi, swagger-ui, health) | `quarkus.http.non-application-root-path` |
 | `/artifacts/npm/**` | raw Vert.x routes in `NpmRoutes` (the npm registry; only the hosted type is registered here) | **nothing** — a literal, and `NpmPaths.BASE` is the only place it is spelled |
@@ -120,35 +119,6 @@ it sits inside the segment the edge already routes here and needs no `routes:` e
 first-segment rule the OCI registry uses. `/artifacts/maven` is the same case verbatim: maven
 accepts a repository URL of any depth, and `MavenPaths.BASE` is the only place the segment is
 spelled.
-
-The SPA takes the *whole host*, so it is the one that can swallow every other stack. Quinoa's SPA
-re-route is a catch-all at the ui root registered near-last, so anything with a real route in front
-of it still wins — but a request matching **no** route is rerouted to `index.html` and answers
-`200 text/html`. `quarkus.quinoa.ignored-path-prefixes` is what stops that, and since the ui root
-moved to `/` its values are **absolute**: `/artifacts,/v2`.
-
-Two entries cover everything, because the match is by prefix. `/artifacts` claims the JAX-RS base,
-the framework root and all five wire stacks under the segment; `/daemons` is the least forgiving of
-those five — a bootstrap script `curl`s a daemon binary and execs it, so `index.html` at 200 becomes
-an executable that is a web page. Setting the key REPLACES Quinoa's derivation
-(`/artifacts/api`, `/artifacts/q`) rather than extending it, which is why the first entry is spelled
-by hand.
-
-`/v2` used to be in that list although **nothing is mounted at `/artifacts/v2`**, as the one entry
-ignoring a path no route serves. It now does real work in the other direction: the registry is at
-the host root, which is *inside* the ui root, so without the entry a mistyped registry path answers
-the page. A 404 tells a registry client "not a registry here", while the SPA answers 200
-`text/html` with no `Docker-Distribution-Api-Version` header.
-`PackagedProcessIT.theRegistryIsMountedAtTheHostRootNotUnderTheArtifactsSegment` asserts both
-directions.
-
-The client's `baseHref` is `/`, matching `ui-root-path`, and lives in another repo. Quinoa mounts
-the files; the `baseHref` is what makes `index.html` ask for them at the right url. A mismatch serves
-a page whose every asset 404s, and no test here would see it.
-
-**`webui/WebUiRedirect` is gone.** It served bare `/artifacts` as a 301 to `/artifacts/` because
-Quinoa mounted the SPA at `/artifacts/*` and missed the bare segment. `/artifacts` is the machine
-segment now and the client is at the root, so the bare spelling means nothing to bounce.
 
 `/v2` is the exception to the segment rule and it is forced on us: docker and podman resolve an image
 reference against `<host>/v2/` and accept no path prefix. `.config/qits/deployments.yml` names it as
@@ -799,8 +769,7 @@ caller of `/artifacts/api` names itself with a bearer:
 - **Packaged** (`PackagedProcessIT.TargetDirState`, every story): the shipped tenant is on against
   the run's `MockIdp`, with the gate off, and `stories.support.StoryIdentities` mints each caller's
   token — `PackagedProcessIT.asOperator()` / `asPlatform()` / `asCiRun()` for RestAssured, the curl
-  stories' `-H` (the token `redact`ed out of the report), and `StoryBrowser.asOperator(flow)` on the
-  Playwright context before the first navigate, one copy for all five explore stories. The wire
+  stories' `-H` (the token `redact`ed out of the report). The wire
   cases stay header-free on purpose, because tokenless-on-qits-net is their contract. The profile
   hands the tenant the mock's public key and issuer instead of its address, so this process asks
   the idp nothing and the mock's recording stays `TokenValidationBootstrapIT`'s evidence alone.
@@ -817,18 +786,15 @@ wires stay open with the gate off.
 
 - `mvn verify` runs 478 tests (50 in `artifacts/`, 158 in `gc/`, 270 in `service/`) in about a
   minute — counted from the surefire reports — and then the failsafe ITs against the packaged
-  fast-jar: **37 tests across 22 IT classes**, of which the three `qits`-category stories and
+  fast-jar: **31 tests across 17 IT classes**, of which the two `qits`-category stories and
   `OciConformanceIT` skip without their gates. The `service` module opts back into ITs
-  (`skipITs=false` in its pom), because `TokenValidationBootstrapIT` and the 19 story classes under
+  (`skipITs=false` in its pom), because `TokenValidationBootstrapIT` and the 14 story classes under
   `eu.wohlben.qits.stories` are **userflows** and `target/userstories/` is a build product a plain
   verify regenerates. The userflow half of the release-request phase of `.config/qits/release.yml`
   (composed from its archetype) runs the same verify at the release-request fold in ONE step on
-  `userflows-base` (Maven + baked Chromium + skopeo, `user: pwuser` for zonky's initdb, the
-  step-image contract since qits-build-images-oci 2026.828.162434) — one step because step
-  containers share no workspace (each clones for itself), so the SPA bundle must be built in the
-  same container that packages it: the lockfile is installed exactly as committed, and Quinoa's
-  managed node (the pinned 22.22.0) does the real `npm ci` + build with `npm_config_*` registries
-  from the environment. The 120s settle-hold it used to open with is gone: no QA run deploys anything, so
+  `userflows-base` (Maven + skopeo, `user: pwuser` for zonky's initdb, the step-image contract
+  since qits-build-images-oci 2026.828.162434). The step fetches node 22.22.0 itself, for the npm
+  stories. The 120s settle-hold it used to open with is gone: no QA run deploys anything, so
   there is no container swap to wait out. It publishes the reports as the
   `@userflows/qits-artifacts` docs site, version = the fold's merged sha, and it **gates like every
   other step**: a red story is a red verdict for the whole fold. A run carries ONE verdict, never
@@ -911,15 +877,10 @@ wires stay open with the gate off.
   `PackagedProcessIT` was the first suite to start a **process** rather than an in-JVM Quarkus; its
   siblings do too — `TokenValidationBootstrapIT` with the rollout gate on against a recording mock
   idp (the two `authentication` userflows, and the only stories with a profile of their own), and
-  the 19 classes under `eu.wohlben.qits.stories` all sharing `PackagedProcessIT.TargetDirState` so
+  the 14 classes under `eu.wohlben.qits.stories` all sharing `PackagedProcessIT.TargetDirState` so
   **one** boot serves every one of them and `PackagedProcessIT` besides — two launched processes in
-  the whole IT phase, not twenty-two. Five of the stories drive headless Chromium over the
-  embedded SPA (the UI ships inside the jar, so the browser runs through the service). It is where the
-  route stacks are proved to coexist and where the binary is proved to boot at all.
-  It is also the **only** place the web UI can be tested at all: Quinoa logs "Quinoa is disabled by
-  default in tests" and registers neither the static resources nor the SPA re-route, so a
-  `@QuarkusTest` asserting anything about `/` passes against a process that has no client in it. Two of them are that, and they are the guard on
-  `quarkus.quinoa.ignored-path-prefixes`.
+  the whole IT phase. It is where the route stacks are proved to coexist and where the binary is
+  proved to boot at all.
   Its `@TestProfile` hands the launched process a database, because the shipped config deliberately
   has none: the `QITS_RESOURCE_DB_*` expressions are unresolvable outside a deployment, so without
   the profile the binary dies at Flyway. **It also turns the access log on** — that is the story
@@ -974,66 +935,24 @@ launched processes.
 
 **Seven categories, each named after the repository row it addresses** — `npm`, `maven`, `daemons`,
 `docs`, `qits` (the OCI registry; the category is the repository name, not the protocol), and the
-two CI media planes `ci-screenshots` and `ci-videos`. Every category is the same three-link chain,
-except that the two CI media planes stop at consume:
+two CI media planes `ci-screenshots` and `ci-videos`. Every category is the same two-link chain:
 
-| | publish | consume | explore |
-|---|---|---|---|
-| `npm` | `NpmPublishIT` | `NpmInstallIT` | `NpmExploreIT` |
-| `maven` | `MavenDeployIT` | `MavenResolveIT` | `MavenExploreIT` |
-| `daemons` | `DaemonPublishIT` | `DaemonDownloadIT` | `DaemonExploreIT` |
-| `docs` | `DocsPublishIT` | `DocsReadIT` | `DocsExploreIT` |
-| `qits` | `OciPushIT` | `OciPullIT` | `OciExploreIT` |
-| `ci-screenshots` | `ScreenshotPublishIT` | `ScreenshotFetchIT` | — |
-| `ci-videos` | `VideoPublishIT` | `VideoFetchIT` | — |
+| | publish | consume |
+|---|---|---|
+| `npm` | `NpmPublishIT` | `NpmInstallIT` |
+| `maven` | `MavenDeployIT` | `MavenResolveIT` |
+| `daemons` | `DaemonPublishIT` | `DaemonDownloadIT` |
+| `docs` | `DocsPublishIT` | `DocsReadIT` |
+| `qits` | `OciPushIT` | `OciPullIT` |
+| `ci-screenshots` | `ScreenshotPublishIT` | `ScreenshotFetchIT` |
+| `ci-videos` | `VideoPublishIT` | `VideoFetchIT` |
 
-- **The explore stories stop at the store's repositories, and the CI media planes have none
-  (qits-2316).** The repository page — `repositories/:repo`, the listing between the store's
-  repositories and one image, package, coordinate, daemon or site — moved to the landing app, and
-  this app's route now hands the browser off to `<landing origin>/artifacts/repositories/<repo>`.
-  The detail pages behind it followed one by one (below), and with the npm package page
-  (qits-2326) no explore story navigates past the root any more: each finds its repository's row,
-  typed, and ends there. A CI record's only screen was that repository page's record filter, so
-  `ScreenshotExploreIT` and `VideoExploreIT` were retired with it rather than pointed at a page
-  this app no longer draws.
-- **`OciExploreIT` stops at the store's repositories (qits-2324).** The image page —
-  `repositories/:repo/images/:image`, one image's tags and manifests — moved to the landing app
-  too, and its route here becomes the same full-document hand-off once the bundled client takes
-  it. So the `qits` explore story no longer navigates past the root: it finds the `qits` row typed
-  `oci-images` and ends there, and the tag-to-digest check it used to make is the landing app's,
-  held by the `listImageTagSummaries` and `listImageManifestSummaries` golden masters.
-- **`MavenExploreIT` stops at the store's repositories too (qits-2325).** The coordinate page —
-  `repositories/:repo/maven-packages/:coordinate`, one coordinate's versions and the files behind
-  each — moves to the landing app, and its route here becomes the same hand-off. So the `maven`
-  explore story finds the `maven` row typed `maven-packages` at the root and ends there; the
-  versions-and-files view is held by the `listMavenVersionSummaries` and `listSbomVersions` golden
-  masters.
-- **`DocsExploreIT` stops at the store's repositories too (qits-2328).** The docs site page —
-  `repositories/:repo/docs/:site`, one site's versions with the branch and commit each was
-  published from and its `open-bundle` link — moved to the landing app, and its route here becomes
-  the same hand-off. So the `docs` explore story finds the `docs` row typed `docs` on the root page
-  and ends there, in one step (`repositories-listed`); the versions it used to check are the
-  landing app's, held by the `listDocsVersionSummaries` golden masters.
-- **`NpmExploreIT` stops at the store's repositories too (qits-2326).** The package page —
-  `repositories/:repo/packages/:package`, one package's immutable versions with the dist-tags on
-  each — moves to the landing app, and its route here becomes the same hand-off. So the `npm`
-  explore story finds the `npm` row typed `npm-packages` at the root and ends there, in one step
-  (`repositories-listed`); the versions view is held by the `listNpmVersionSummaries` and
-  `listSbomVersions` golden masters.
-- **`DaemonExploreIT` stops at the store's repositories too (qits-2327).** The daemon page —
-  `repositories/:repo/daemons/:daemon`, one daemon's versions and the sha256 each one is — moves to
-  the landing app, and its route here becomes the same full-document hand-off once the bundled
-  client takes it. So the `daemons` explore story finds the `daemons` row typed `daemon-binaries`
-  at the root and ends there; the versions-and-digests view is the landing app's to show now.
+- **There are no browser stories.** The `*ExploreIT` stories drove the embedded SPA. The SPA went
+  in qits-3045 (the UI is qits-landing-app), and the explore stories went with it.
 
-- **The chaining rule, and it is asymmetric on purpose.** The consume story carries
-  `@UserflowPrecondition(<publish>)`; the explore story carries **the same precondition plus**
-  `@UserflowRunsAfter(<consume>)`. So explore is ordered behind consume but gated on **publish
-  only**: the browser story asserts what the store now holds, and a missing CLI on the consuming
-  side must not take out the one story that would still have run. Reading it the other way round —
-  gating explore on consume — is the mistake this shape exists to prevent.
+- **The chaining rule.** The consume story carries `@UserflowPrecondition(<publish>)`.
 - **The subject travels in `UserflowContext`, never re-declared.** The publish story `put`s its
-  name, version and digest under `story.<category>.*`; the consume and explore stories `require`
+  name, version and digest under `story.<category>.*`; the consume story `require`s
   them. A story that respells the coordinate is a story that can pass against something the chain
   did not produce.
 - **Missing CLI is a SKIP, and the skip must happen before the story starts.** The gate is
@@ -1044,11 +963,10 @@ except that the two CI media planes stop at consume:
   extension has already opened a report by the time the body runs, so an aborted test writes a
   FAILED report, and that report is then published in the bundle. A skipped class emits nothing at
   all, which is the honest answer for "this machine has no image client".
-- **`stories/support/` is five classes and no more.** `Cli` resolves each program once per JVM
-  (explicit `-D` from the pom → Quinoa's managed node dir → `PATH`); `StoryTarget` holds the single
+- **`stories/support/` is four classes and no more.** `Cli` resolves each program once per JVM
+  (explicit `-D` from the pom → `PATH`); `StoryTarget` holds the single
   copy of every wire prefix, in both its URL shape (what a story hands a tool) and its `*_PATH`
-  shape (what the access log records, and therefore what a static `@AfterAll` asserts); `StoryBrowser`
-  plays the gateway on the browser context; `StoryMedia` synthesises the PNG/webm/tarball fixtures
+  shape (what the access log records, and therefore what a static `@AfterAll` asserts); `StoryMedia` synthesises the PNG/webm/tarball fixtures
   and hashes them; `AccessLogSource` is the network tap — see below.
 
 ### The network diagram is observed, never narrated
@@ -1077,7 +995,7 @@ where its traffic actually is:
   is what a service that moved its probes would need instead. Do **not** install it from anywhere but
   a story class's `@BeforeAll`: `RestAssured.filters` is JVM-global across the whole failsafe fork,
   so an installation with no story border around it observes traffic that drains into no story.
-- **The 19 story classes** drive a real external tool — `npm`, `mvn`, `skopeo`, `curl` — over a socket
+- **The 14 story classes** drive a real external tool — `npm`, `mvn`, `skopeo`, `curl` — over a socket
   this JVM is not on. Nothing here can see that traffic, so the observation is the **server's own
   access log**: `PackagedProcessIT.TargetDirState` turns on `quarkus.http.access-log.*` with the
   pattern `%m %U %s` into an absolute directory under `service/target/`, and
@@ -1095,7 +1013,7 @@ where its traffic actually is:
     silently inherit the previous story's kind.
   - **`kind` is `package` for every artifact flow** — npm, maven, OCI, daemon binaries, docs bundles —
     whatever transport carries it, and **`http`** for the CI media plane (a JSON API a run POSTs to,
-    nothing resolved or pinned by a client) and for the browser stories.
+    nothing resolved or pinned by a client).
   - **A floor is taken when the first story attributes anything**, so the log's earlier lines —
     `PackagedProcessIT`'s, and any previous build's — belong to no story. That depends on
     `PackagedProcessIT` sorting ahead of every story class, which `UserflowClassOrderer`'s by-name
@@ -1118,11 +1036,6 @@ where its traffic actually is:
   `AccessLogSource.attribute` leaks the framework's default `a caller` into its diagram while every
   other assertion in the class still passes. Six stories use it that way, and
   `TokenValidationBootstrapIT` uses it over the two actor sets its two stories admit.
-- **The browser stories pin no edge BY NAME**, and that is a decision: a `*ExploreIT` fetches the
-  SPA's own bundle beside the reads it is about, and those filenames carry a build hash. What they
-  do pin is their initiator — `assertOnlyEdgesFrom(CATEGORY, SLUG, List.of(ACTOR))`, so the diagram
-  provably reads `an operator -> qits-artifacts` rather than `a caller`. That is the whole network
-  claim a browser story can honestly make, and it is the one a screen assertion cannot make for it.
 - **A step id survives the migration.** Where a story used to close with `happened(…).as("x-recorded")`
   it now closes with `note(…).as("x-recorded")` — the narrative the wire cannot carry (which package,
   why an open surface is safe, that a filter matching nothing is still an answer) — and the edge is

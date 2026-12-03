@@ -72,7 +72,7 @@ public class MavenDeployIT {
   /** How the diagram names the initiator of everything this story sends. */
   static final String ACTOR = "a release pipeline";
 
-  /** The subject the whole maven chain shares; the resolve and explore stories read it back. */
+  /** The subject the whole maven chain shares; the resolve story reads it back. */
   public static final String GROUP_ID = "eu.wohlben.qits.stories";
 
   public static final String ARTIFACT_ID = "story-library";

@@ -30,14 +30,11 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.condition.EnabledIf;
 
 /**
- * The consuming half of the daemon chain, and the reason {@code /artifacts} is in {@code
- * quarkus.quinoa.ignored-path-prefixes}.
+ * The consuming half of the daemon chain.
  *
  * <p>A cold machine bootstraps by {@code curl}ing exactly this URL and {@code exec}ing what comes
- * back. There is no client, no retry library and no content negotiation in that path — so if the
- * SPA's catch-all ever swallowed {@code /artifacts/daemons}, the answer would be {@code 200
- * text/html} and the bootstrap would execute a web page. This story is that {@code curl}, run
- * against the packaged process with the SPA really mounted at the host root.
+ * back. There is no client, no retry library and no content negotiation in that path. This story
+ * is that {@code curl}, run against the packaged process.
  *
  * <p>It verifies the bytes twice over: the digest the publish receipt promised, recomputed over
  * what arrived, and the {@code Docker-Content-Digest} header the version-addressed route echoes —
@@ -65,8 +62,7 @@ public class DaemonDownloadIT {
       whatever comes back. The route is version-addressed and carries no repository segment — the
       daemon wire serves the platform's own binaries and nothing else — and the response echoes the
       digest, which is what turns "I downloaded something" into "I downloaded the bytes that were
-      pinned". Nothing in that path can tell an HTML error page from an executable, which is why
-      this URL must never be allowed to fall through to the SPA.
+      pinned". Nothing in that path can tell an HTML error page from an executable.
       """)
   void aRunnerDownloadsTheDaemonVersionItsPinNames(
       Interactions story, Commands commands, UserflowContext context) throws IOException {
