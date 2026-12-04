@@ -11,7 +11,8 @@ import jakarta.inject.Inject;
  * Idempotently ensures the default repository rows exist: the two CI types ({@code ci-screenshots},
  * {@code ci-videos}), the platform image repository ({@code qits}, type {@code oci-images}), the
  * hosted npm root ({@code npm}), the hosted maven root ({@code maven}), the daemon root ({@code
- * daemons}) and the docs root ({@code docs}). Invoked by the service-side startup gate ({@code
+ * daemons}) and the docs root ({@code docs}), the SBOM root ({@code sboms}) and the hosted Go
+ * modules ({@code go}). Invoked by the service-side startup gate ({@code
  * ArtifactsStartupSeed}); also usable directly.
  *
  * <p><b>Hosted types only.</b> The pull-through caches — {@code npmjs}, {@code central} and the
@@ -79,6 +80,12 @@ public class ArtifactsRepositorySeeder {
    */
   public static final String SBOMS = "sboms";
 
+  /**
+   * The hosted Go modules, at {@code /artifacts/go/go/}: the GOPROXY a Go build names for the
+   * platform's own modules, and where a release publishes them. Same argument as {@link #NPM}.
+   */
+  public static final String GO = "go";
+
   @Inject ArtifactRepositoryService repositoryService;
 
   @ActivateRequestContext
@@ -91,5 +98,6 @@ public class ArtifactsRepositorySeeder {
     repositoryService.ensure(DAEMONS, DaemonBinariesProfile.KEY);
     repositoryService.ensure(DOCS, DocsProfile.KEY);
     repositoryService.ensure(SBOMS, SbomProfile.KEY);
+    repositoryService.ensure(GO, GoModulesProfile.KEY);
   }
 }

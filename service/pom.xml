@@ -83,6 +83,10 @@
             <artifactId>qits-registries-oci</artifactId>
         </dependency>
         <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>qits-registries-go</artifactId>
+        </dependency>
+        <dependency>
             <!-- The platform's shared auth jar, resolved from the platform Maven repository:
                  forward-auth for user traffic — the ForwardAuthMechanism
                  pair this module used to carry its own copy of — plus MachineAuth, the claim checks

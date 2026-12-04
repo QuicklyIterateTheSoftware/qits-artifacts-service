@@ -14,7 +14,7 @@
           "type" : "eu.wohlben.qits.artifacts.gc.GcStrategy$Applied",
           "kind" : "assembler",
           "via" : null,
-          "site" : "NpmPackagesGcAdapter.delete(Plan, GraceWindow)"
+          "site" : "GoModulesGcAdapter.delete(Plan, GraceWindow)"
         },
         {
           "type" : "eu.wohlben.qits.artifacts.gc.dto.ApplicationPurgeReport",

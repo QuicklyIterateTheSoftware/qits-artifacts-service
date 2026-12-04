@@ -60,8 +60,12 @@ public class MaintenanceHttpDependencyPins implements MaintenanceDependencyPins 
    * different is where it comes from — no manifest spells a daemon binary, so maintenance DERIVES
    * these from the maven or npm coordinate that carries one, and {@code via} on the row names that
    * carrier. That is provenance and this reader drops it, exactly as it drops {@code repositories}.
+   *
+   * <p>{@code go} joined on 2026-12-04 (qits-3108), ahead of qits-maintenance serving it
+   * (qits-3115): a module path and version a go.mod on main requires, for the hosted {@code go}
+   * repository.
    */
-  static final Set<String> ECOSYSTEMS = Set.of("maven", "npm", "docker", "daemon");
+  static final Set<String> ECOSYSTEMS = Set.of("maven", "npm", "docker", "daemon", "go");
 
   /**
    * Wrapped through {@link QitsHttpClients} so this call to qits-maintenance opens a CLIENT span

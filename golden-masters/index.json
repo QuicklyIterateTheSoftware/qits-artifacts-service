@@ -362,6 +362,32 @@
       ]
     },
     {
+      "name": "a go module published at a version",
+      "slug": "a-go-module-published-at-a-version",
+      "params": {
+        "module": "qits.localhost/contract-module",
+        "version": "v0.21000101.10101"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "listGoModuleVersions",
+          "method": "GET",
+          "path": "/artifacts/go/go/{module}/@v/list",
+          "status": 200,
+          "responseHeaders": {
+            "Content-Type": "text/plain; charset=utf-8"
+          },
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
       "name": "a maven artifact published at a version",
       "slug": "a-maven-artifact-published-at-a-version",
       "params": {
@@ -1275,6 +1301,7 @@
               "$.daemonBinaryBytes",
               "$.docsBytes",
               "$.sbomBytes",
+              "$.goModuleBytes",
               "$.diskTotalBytes"
             ],
             "listFilteredTo": null
@@ -2574,6 +2601,29 @@
             "instants": [
               "$.publishedAt"
             ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "no go module with the given path",
+      "slug": "no-go-module-with-the-given-path",
+      "params": {
+        "module": "qits.localhost/contract-absent-module",
+        "version": "v0.21000101.10101"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "listGoModuleVersions",
+          "method": "GET",
+          "path": "/artifacts/go/go/{module}/@v/list",
+          "status": 404,
+          "frozen": {
+            "ids": [],
+            "instants": [],
             "strings": [],
             "listFilteredTo": null
           }

@@ -256,6 +256,11 @@
                 <artifactId>qits-registries-oci</artifactId>
                 <version>${qits.registries.version}</version>
             </dependency>
+            <dependency>
+                <groupId>${project.groupId}</groupId>
+                <artifactId>qits-registries-go</artifactId>
+                <version>${qits.registries.version}</version>
+            </dependency>
 
             <!-- The reactor's own modules, so `service` depends on them version-less. -->
             <dependency>

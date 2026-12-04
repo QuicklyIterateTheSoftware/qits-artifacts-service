@@ -24,7 +24,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 /**
- * Only CI publishes (USER RULING 2026-09-13). On the six wire publish routes, a caller that
+ * Only CI publishes (USER RULING 2026-09-13). On the seven wire publish routes, a caller that
  * presents an identity must be a CI run: its roles must hold {@code qits:ci-run}. Every other
  * presented identity is refused — a person ({@code qits:admin}) by bearer, an agent ({@code
  * qits:agent}), and a platform service ({@code qits:system}), which is an explicit exception to the
@@ -40,7 +40,8 @@ import org.jboss.logging.Logger;
  *
  * <p>The publish routes are {@code POST}/{@code PATCH}/{@code PUT} on {@code /v2/…} and {@code
  * PUT} on {@code /artifacts/npm/…}, {@code /artifacts/maven/…}, {@code /artifacts/daemons/…},
- * {@code /artifacts/docs/…} and {@code /artifacts/sboms/…}. Reads, and the {@code DELETE}s the
+ * {@code /artifacts/docs/…}, {@code /artifacts/sboms/…} and {@code /artifacts/go/…} (qits-3108, closed
+ * from its first day). Reads, and the {@code DELETE}s the
  * wires answer with 405, are not publishing and pass untouched.
  *
  * <p><b>The anonymous caller is refused on all six surfaces, since 2026-09-21.</b> Closing the gap
@@ -211,7 +212,10 @@ public class PublishGuard {
           // submit`, and five repositories' hand-written copies of the same block.
           new Surface("/artifacts/docs/", Set.of(HttpMethod.PUT), Anonymous.REFUSE),
           // `qits-publish sbom submit`, from the composed postlude.
-          new Surface("/artifacts/sboms/", Set.of(HttpMethod.PUT), Anonymous.REFUSE));
+          new Surface("/artifacts/sboms/", Set.of(HttpMethod.PUT), Anonymous.REFUSE),
+          // Go modules (qits-3108): the qits CLI PUTs .mod, .zip and .info with the run's bearer
+          // (qits-3109). Closed from its first day: no uncredentialed publisher ever existed.
+          new Surface("/artifacts/go/", Set.of(HttpMethod.PUT), Anonymous.REFUSE));
 
   /**
    * The advertised realm, empty unless a deployment overrides it — {@link RegistryChallenge} says

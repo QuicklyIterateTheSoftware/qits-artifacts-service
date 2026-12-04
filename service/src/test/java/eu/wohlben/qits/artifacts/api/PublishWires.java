@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * The six publish wires, each reduced to the one request that creates content on it, so that a
+ * The seven publish wires, each reduced to the one request that creates content on it, so that a
  * suite about {@link PublishGuard} can say "publish on this wire with these headers" and nothing
  * else.
  *
@@ -52,7 +52,8 @@ final class PublishWires {
     MAVEN,
     DAEMON,
     DOCS,
-    SBOM
+    SBOM,
+    GO
   }
 
   /** The hosted repository each wire writes into, and the type that root carries. */
@@ -63,7 +64,8 @@ final class PublishWires {
         "maven", "maven-packages",
         "daemons", "daemon-binaries",
         "docs", "docs",
-        "sboms", "sboms");
+        "sboms", "sboms",
+        "go", "go-modules");
   }
 
   private final URL root;
@@ -107,6 +109,15 @@ final class PublishWires {
               "PUT",
               "artifacts/sboms/maven/eu.wohlben.guard:g-" + id + "/-/1.0.0",
               TinySbom.document("eu.wohlben.guard:g-" + id, "1.0.0"),
+              headers);
+      // A version's .mod, the first file a Go publish PUTs. The module sits under the platform's
+      // prefix, qits.<QITS_DOMAIN> — localhost in %test.
+      case GO ->
+          send(
+              "PUT",
+              "artifacts/go/go/qits.localhost/publish-guard-" + id + "/@v/v0.0.1.mod",
+              ("module qits.localhost/publish-guard-" + id + "\n\ngo 1.24\n")
+                  .getBytes(java.nio.charset.StandardCharsets.UTF_8),
               headers);
     };
   }

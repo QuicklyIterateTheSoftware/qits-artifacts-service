@@ -344,6 +344,7 @@ paths:
           enum:
           - maven
           - npm
+          - go
       - name: name
         in: path
         required: true
@@ -374,6 +375,7 @@ paths:
           enum:
           - maven
           - npm
+          - go
       - name: name
         in: path
         required: true
@@ -656,6 +658,23 @@ paths:
         "200":
           description: "{name, tags:[tag]}; an empty list for a name nothing was pushed\
             \ under."
+  /artifacts/go/go/{module}/@v/list:
+    get:
+      operationId: listGoModuleVersions
+      summary: "The published versions of one hosted Go module (GOPROXY protocol,\
+        \ qits-3108)."
+      parameters:
+      - name: module
+        in: path
+        required: true
+        description: "The module path, case-encoded (!x); its slashes stay literal."
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "text/plain, one version per line, in semver order."
+        "404":
+          description: No version of the module is published.
   /artifacts/api/applications/{application}/purge:
     post:
       operationId: purgeApplication
@@ -2114,6 +2133,9 @@ components:
         sbomBytes:
           type: integer
           format: int64
+        goModuleBytes:
+          type: integer
+          format: int64
         diskTotalBytes:
           type: integer
           format: int64
@@ -2124,4 +2146,4 @@ components:
       description: Authentication
 info:
   title: qits-artifacts API
-  version: 2026.1119.235639
+  version: 2026.1204.72930

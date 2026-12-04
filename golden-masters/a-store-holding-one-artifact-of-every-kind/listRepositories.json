@@ -29,6 +29,13 @@
       "sizeBytes": 0
     },
     {
+      "name": "go",
+      "type": "go-modules",
+      "createdAt": "2026-01-01T00:00:00Z",
+      "itemCount": 0,
+      "sizeBytes": 0
+    },
+    {
       "name": "maven",
       "type": "maven-packages",
       "createdAt": "2026-01-01T00:00:00Z",

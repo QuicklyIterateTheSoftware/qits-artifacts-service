@@ -96,6 +96,7 @@ public class GcPinSources {
     Set<String> daemonDependencies = new TreeSet<>();
     Set<String> workspaceLaunchImages = new TreeSet<>();
     Set<String> projectLaunchImages = new TreeSet<>();
+    Set<String> goDependencies = new TreeSet<>();
     List<String> failures = new ArrayList<>();
     List<GcPinSource> sources = new ArrayList<>();
 
@@ -179,6 +180,7 @@ public class GcPinSources {
           case "maven" -> mavenDependencies.add(pin.name() + ":" + pin.version());
           case "npm" -> npmDependencies.add(pin.name() + "@" + pin.version());
           case "docker" -> manifestImages.add(pin.name() + ":" + pin.version());
+          case "go" -> goDependencies.add(pin.name() + GoModulesGcAdapter.AT + pin.version());
           // The separator is read off the adapter rather than retyped: a daemon identity is
           // `name@version` because that is how the download route spells it, and a copy of that
           // decision here is a copy that can be corrected in one place and not the other.
@@ -199,6 +201,7 @@ public class GcPinSources {
       // The daemon keeps are in the same section as the other three: they come from the same read
       // of the same document, and a reviewer checking why a binary survived reads one list.
       keeps.addAll(daemonDependencies);
+      keeps.addAll(goDependencies);
       sources.add(
           answered(
               maintenanceSource,
@@ -214,7 +217,9 @@ public class GcPinSources {
                   + manifestImages.size()
                   + " docker, "
                   + daemonDependencies.size()
-                  + " daemon) — what repositories on main still build against",
+                  + " daemon, "
+                  + goDependencies.size()
+                  + " go) — what repositories on main still build against",
               pins.size(),
               keeps));
     } catch (RuntimeException unreachable) {
@@ -227,6 +232,7 @@ public class GcPinSources {
       npmDependencies.clear();
       manifestImages.clear();
       daemonDependencies.clear();
+      goDependencies.clear();
     }
 
     // The two launch sources. Same fold twice, because they are two services answering the same
@@ -252,6 +258,7 @@ public class GcPinSources {
         daemonDependencies,
         workspaceLaunchImages,
         projectLaunchImages,
+        goDependencies,
         failures,
         sources);
   }

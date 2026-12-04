@@ -48,9 +48,11 @@ package eu.wohlben.qits.artifacts.dto;
  *     the daemon story replayed: a type whose blobs the census cannot see reports dishonestly
  *     <em>and</em> can never free a byte, because the sweep skips row-less blobs.
  * @param sbomBytes the stored CycloneDX documents, deduped and sized from the rows.
+ * @param goModuleBytes the hosted Go modules' files (.info, .mod, .zip), deduped and sized from the
+ *     rows.
  * @param diskTotalBytes every blob file under the blob root, which is the number the filesystem
  *     agrees with. It exceeds the two OCI unions plus the npm, maven, daemon, docs and sbom figures
- *     by exactly {@link
+ *     plus {@link #goModuleBytes} by exactly {@link
  *     #orphanBytes} — provided no blob is reached by two types at once, which content addressing
  *     permits and nothing forbids. That is the one way these figures can over-count, and it is the
  *     reason the census, not this record, is what a sweep reconciles over.
@@ -68,4 +70,5 @@ public record StoreSummary(
     long daemonBinaryBytes,
     long docsBytes,
     long sbomBytes,
+    long goModuleBytes,
     long diskTotalBytes) {}

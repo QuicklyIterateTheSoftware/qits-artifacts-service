@@ -136,6 +136,8 @@ public class PackagedProcessIT {
       overrides.put("qits.artifacts.gc.pins.maintenance-base-url", "http://localhost:1/maintenance/api");
       overrides.put("qits.artifacts.gc.pins.workspaces-base-url", "http://localhost:1/workspaces/api");
       overrides.put("qits.artifacts.gc.pins.projects-base-url", "http://localhost:1/projects/api");
+      // The Go module prefix is qits.${QITS_DOMAIN}, and this process is given no QITS_DOMAIN.
+      overrides.put("qits.artifacts.go.internal-module-prefix", "qits.localhost");
       // The mirror upstream override stays although nothing here mirrors. V14 took V7's three
       // prefilled upstream rows out, so this binary resolves no mirror namespace at all — but the
       // oci jar still carries the miss path, and a closed port is what keeps a row put back by
@@ -644,7 +646,7 @@ public class PackagedProcessIT {
     // nothing references. The store here holds blobs pushed by the cases above, so the row-less
     // figures are a real reading rather than a zero that would pass either way.
     //
-    // Every one of the eight REGISTERED types is claimed. Eight, not ten: the three cache profiles
+    // Every one of the nine REGISTERED types is claimed (go-modules since qits-3108). Nine, not ten: the three cache profiles
     // are vetoed out of bean discovery here, so a plan that reported on them would be reporting on
     // qits-platform-mirror's types. oci-images and daemon-binaries must name their
     // strategy — and, with none of the six pin peers answering, must report the refusal rather than
@@ -659,7 +661,10 @@ public class PackagedProcessIT {
         .statusCode(200)
         .body("dryRun", equalTo(true))
         .body("graceWindow", equalTo("PT6H"))
-        .body("types", hasSize(8))
+        .body("types", hasSize(9))
+        .body(
+            "types.find { it.type == 'go-modules' }.strategy", equalTo("GoModulesGcStrategy"))
+        .body("types.find { it.type == 'go-modules' }.dead", hasSize(0))
         .body("types.find { it.type == 'oci-images' }.strategy", equalTo("OciImageGcStrategy"))
         .body("types.find { it.type == 'oci-images' }.error", containsString("qits-platform-deployments"))
         .body("types.find { it.type == 'oci-images' }.dead", hasSize(0))
@@ -721,7 +726,7 @@ public class PackagedProcessIT {
         .statusCode(200)
         .body("dryRun", equalTo(false))
         .body("graceWindow", equalTo("PT6H"))
-        .body("types", hasSize(8))
+        .body("types", hasSize(9))
         .body("aborted", containsString("qits-platform-deployments"))
         .body("types.find { it.type == 'oci-images' }.error", containsString("qits-platform-deployments"))
         .body("types.find { it.type == 'npm-packages' }.deleted", hasSize(0))

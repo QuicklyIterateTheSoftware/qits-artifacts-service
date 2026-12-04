@@ -357,6 +357,16 @@ class ConsumerPactVerificationTest {
     return states.params(ProviderStates.NO_IMAGE);
   }
 
+  @State(ProviderStates.A_GO_MODULE)
+  Map<String, String> aGoModule() {
+    return states.params(ProviderStates.A_GO_MODULE);
+  }
+
+  @State(ProviderStates.NO_GO_MODULE)
+  Map<String, String> noGoModule() {
+    return states.params(ProviderStates.NO_GO_MODULE);
+  }
+
   @State(ProviderStates.A_MAVEN_JAR)
   Map<String, String> aMavenJar() {
     return states.params(ProviderStates.A_MAVEN_JAR);
