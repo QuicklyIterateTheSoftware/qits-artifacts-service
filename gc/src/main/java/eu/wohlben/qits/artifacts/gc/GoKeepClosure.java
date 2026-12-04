@@ -9,6 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import eu.wohlben.qits.artifacts.control.GoModulePath;
+import eu.wohlben.qits.artifacts.control.GoVersion;
 
 /**
  * What a kept Go module version still needs: the hosted module versions its go.mod requires, to a
@@ -22,8 +24,8 @@ import java.util.Set;
  * ignores them.
  *
  * <p><b>It fails closed</b>, like {@link MavenKeepClosure}: a reached version whose {@code .mod}
- * cannot be read, or holds a {@code require} this cannot parse, makes the result {@link
- * Incomplete}, and the adapter then keeps every Go identity that run. A partial closure is never a
+ * cannot be read, or holds anything {@link #requires} does not fully understand, makes the result
+ * {@link Incomplete}, and the adapter then keeps every Go identity that run. A partial closure is never a
  * deletion. A required version this store does not hold is not a gap: there is nothing to keep.
  */
 final class GoKeepClosure {
@@ -88,70 +90,196 @@ final class GoKeepClosure {
     return new Closed(reached);
   }
 
+  /** The go.mod verbs this parser knows. Any other verb makes the walk incomplete. */
+  private static final java.util.Set<String> VERBS =
+      java.util.Set.of(
+          "module", "go", "toolchain", "godebug", "require", "exclude", "replace", "retract",
+          "tool", "ignore");
+
   /**
    * The {@code require} directives of a go.mod, each {@code [module, version]}: the single-line
-   * form and the block form, quoted paths unquoted, comments dropped.
+   * form and the block form, with interpreted ("...") and raw (`...`) strings decoded the way Go
+   * decodes them, and comments dropped.
    *
-   * @throws IllegalArgumentException a {@code require} line that is not a module and a version
+   * <p><b>Strict, and that is the safety rule.</b> A require the parser skipped would drop out of
+   * the closure and let GC delete a version that is still required. So anything it does not fully
+   * understand is a throw, which the walk turns into {@link Incomplete}: a token that does not
+   * lex, an unknown verb, a line in a require block that is not exactly a module and a version, a
+   * module path that breaks Go's rules, a version that is not canonical semver, an unclosed block.
+   * Lines of the other directives must lex too; their content is not used.
+   *
+   * @throws IllegalArgumentException anything this does not fully understand
    */
   static List<String[]> requires(String goMod) {
     List<String[]> requires = new ArrayList<>();
-    boolean inBlock = false;
-    for (String raw : goMod.split("\\R")) {
-      String line = stripComment(raw).strip();
-      if (line.isEmpty()) {
+    String block = null;
+    int number = 0;
+    for (String raw : goMod.split("\\R", -1)) {
+      number++;
+      List<String> tokens = tokens(raw, number);
+      if (tokens.isEmpty()) {
         continue;
       }
-      if (inBlock) {
-        if (line.equals(")")) {
-          inBlock = false;
+      if (block != null) {
+        if (tokens.size() == 1 && tokens.get(0).equals(")")) {
+          block = null;
           continue;
         }
-        requires.add(requirement(line));
-        continue;
-      }
-      if (!line.startsWith("require")) {
-        continue;
-      }
-      String rest = line.substring("require".length());
-      if (!rest.isEmpty() && !Character.isWhitespace(rest.charAt(0)) && rest.charAt(0) != '(') {
-        continue; // another keyword that starts with "require"
-      }
-      rest = rest.strip();
-      if (rest.equals("(")) {
-        inBlock = true;
-      } else if (rest.startsWith("(") && rest.endsWith(")")) {
-        String inner = rest.substring(1, rest.length() - 1).strip();
-        if (!inner.isEmpty()) {
-          requires.add(requirement(inner));
+        if (tokens.contains("(") || tokens.contains(")")) {
+          throw new IllegalArgumentException("line " + number + ": a parenthesis inside a block");
         }
-      } else {
-        requires.add(requirement(rest));
+        if (block.equals("require")) {
+          requires.add(requirement(tokens, number));
+        }
+        continue;
+      }
+      String verb = tokens.get(0);
+      if (!VERBS.contains(verb)) {
+        throw new IllegalArgumentException("line " + number + ": unknown directive '" + verb + "'");
+      }
+      List<String> rest = tokens.subList(1, tokens.size());
+      if (rest.size() == 1 && rest.get(0).equals("(")) {
+        block = verb;
+        continue;
+      }
+      if (rest.contains("(") || rest.contains(")")) {
+        throw new IllegalArgumentException("line " + number + ": a parenthesis this does not read");
+      }
+      if (verb.equals("require")) {
+        requires.add(requirement(rest, number));
       }
     }
-    if (inBlock) {
-      throw new IllegalArgumentException("a require block is not closed");
+    if (block != null) {
+      throw new IllegalArgumentException("a " + block + " block is not closed");
     }
     return requires;
   }
 
-  private static String[] requirement(String text) {
-    String[] parts = text.split("\\s+");
-    if (parts.length != 2) {
-      throw new IllegalArgumentException("'" + text + "' is not <module> <version>");
+  private static String[] requirement(List<String> tokens, int number) {
+    if (tokens.size() != 2) {
+      throw new IllegalArgumentException(
+          "line " + number + ": a require is not <module> <version>: " + tokens);
     }
-    return new String[] {unquote(parts[0]), unquote(parts[1])};
+    String module = tokens.get(0);
+    String version = tokens.get(1);
+    String invalid = GoModulePath.check(module);
+    if (invalid != null) {
+      throw new IllegalArgumentException(
+          "line " + number + ": invalid module path '" + module + "': " + invalid);
+    }
+    if (GoVersion.parse(version) == null) {
+      throw new IllegalArgumentException(
+          "line " + number + ": '" + version + "' is not a canonical semantic version");
+    }
+    return new String[] {module, version};
   }
 
-  private static String unquote(String token) {
-    if (token.length() >= 2 && token.startsWith("\"") && token.endsWith("\"")) {
-      return token.substring(1, token.length() - 1);
+  /**
+   * One line's tokens: bare words, decoded strings, and {@code (} / {@code )} as tokens of their
+   * own. A {@code //} outside a string ends the line. A string not closed on its line is a throw.
+   */
+  static List<String> tokens(String line, int number) {
+    List<String> tokens = new ArrayList<>();
+    int i = 0;
+    int n = line.length();
+    while (i < n) {
+      char c = line.charAt(i);
+      if (c == ' ' || c == '\t' || c == '\r' || c == '\uFEFF') {
+        i++;
+      } else if (c == '/' && i + 1 < n && line.charAt(i + 1) == '/') {
+        break;
+      } else if (c == '(' || c == ')') {
+        tokens.add(String.valueOf(c));
+        i++;
+      } else if (c == '`') {
+        int close = line.indexOf('`', i + 1);
+        if (close < 0) {
+          throw new IllegalArgumentException("line " + number + ": a raw string is not closed");
+        }
+        tokens.add(line.substring(i + 1, close));
+        i = close + 1;
+      } else if (c == '"') {
+        StringBuilder value = new StringBuilder();
+        i = interpreted(line, i + 1, value, number);
+        tokens.add(value.toString());
+      } else {
+        int start = i;
+        while (i < n) {
+          char d = line.charAt(i);
+          if (d == ' ' || d == '\t' || d == '\r' || d == '(' || d == ')' || d == '"' || d == '`'
+              || (d == '/' && i + 1 < n && line.charAt(i + 1) == '/')) {
+            break;
+          }
+          if (Character.isISOControl(d)) {
+            throw new IllegalArgumentException("line " + number + ": a control character");
+          }
+          i++;
+        }
+        tokens.add(line.substring(start, i));
+      }
     }
-    return token;
+    return tokens;
   }
 
-  private static String stripComment(String line) {
-    int comment = line.indexOf("//");
-    return comment < 0 ? line : line.substring(0, comment);
+  /** Decodes a Go interpreted string from {@code i}, after its quote; returns past the close. */
+  private static int interpreted(String line, int i, StringBuilder out, int number) {
+    int n = line.length();
+    while (i < n) {
+      char c = line.charAt(i);
+      if (c == '"') {
+        return i + 1;
+      }
+      if (c != '\\') {
+        out.append(c);
+        i++;
+        continue;
+      }
+      if (i + 1 >= n) {
+        break;
+      }
+      char e = line.charAt(i + 1);
+      switch (e) {
+        case 'a' -> { out.append('\u0007'); i += 2; }
+        case 'b' -> { out.append('\b'); i += 2; }
+        case 'f' -> { out.append('\f'); i += 2; }
+        case 'n' -> { out.append('\n'); i += 2; }
+        case 'r' -> { out.append('\r'); i += 2; }
+        case 't' -> { out.append('\t'); i += 2; }
+        case 'v' -> { out.append('\u000B'); i += 2; }
+        case '\\' -> { out.append('\\'); i += 2; }
+        case '"' -> { out.append('"'); i += 2; }
+        case 'x' -> { out.append((char) hex(line, i + 2, 2, number)); i += 4; }
+        case 'u' -> { out.appendCodePoint(hex(line, i + 2, 4, number)); i += 6; }
+        case 'U' -> { out.appendCodePoint(hex(line, i + 2, 8, number)); i += 10; }
+        default -> {
+          if (e >= '0' && e <= '7' && i + 3 < n) {
+            String octal = line.substring(i + 1, i + 4);
+            if (!octal.matches("[0-7]{3}") || Integer.parseInt(octal, 8) > 255) {
+              throw new IllegalArgumentException("line " + number + ": a bad octal escape");
+            }
+            out.append((char) Integer.parseInt(octal, 8));
+            i += 4;
+          } else {
+            throw new IllegalArgumentException("line " + number + ": unknown escape \\" + e);
+          }
+        }
+      }
+    }
+    throw new IllegalArgumentException("line " + number + ": a quoted string is not closed");
+  }
+
+  private static int hex(String line, int from, int digits, int number) {
+    if (from + digits > line.length()) {
+      throw new IllegalArgumentException("line " + number + ": a short hex escape");
+    }
+    String text = line.substring(from, from + digits);
+    if (!text.matches("[0-9A-Fa-f]+")) {
+      throw new IllegalArgumentException("line " + number + ": a bad hex escape");
+    }
+    long value = Long.parseLong(text, 16);
+    if (value > Character.MAX_CODE_POINT || (value >= 0xD800 && value <= 0xDFFF)) {
+      throw new IllegalArgumentException("line " + number + ": an escape outside Unicode");
+    }
+    return (int) value;
   }
 }
