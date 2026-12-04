@@ -73,7 +73,8 @@ final class SbomPaths {
   static final String BASE = "/artifacts/sboms";
 
   /**
-   * The declared artifact type — {@code npm}, {@code maven}, {@code docker} or {@code daemon}.
+   * The declared artifact type — {@code npm}, {@code maven}, {@code docker}, {@code daemon} or
+   * {@code go}.
    *
    * <p><b>The set is validated in the handler, not here.</b> A grammar narrowed to the four names
    * would answer an unknown type with a 404, which reads as "no such route" and sends a publisher

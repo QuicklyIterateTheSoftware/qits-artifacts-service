@@ -31,11 +31,12 @@ import java.util.Set;
 public class SbomRegistryService {
 
   /**
-   * The four artifact types a {@code SoftwareRelease} can declare, verbatim as qits-ci's {@code
-   * CiArtifact.Type} spells them on the wire. Validated here rather than in the path grammar so an
+   * The artifact types a {@code SoftwareRelease} can declare, verbatim as qits-ci's {@code
+   * CiArtifact.Type} spells them on the wire. {@code go} since qits-3164: the Go release postlude
+   * submits one document per published module. Validated here rather than in the path grammar so an
    * unknown type is a 400 naming the allowed set, not a 404 that reads as "no such route".
    */
-  public static final Set<String> PACKAGE_TYPES = Set.of("npm", "maven", "docker", "daemon");
+  public static final Set<String> PACKAGE_TYPES = Set.of("npm", "maven", "docker", "daemon", "go");
 
   @Inject ArtifactRepositoryRepository repositories;
   @Inject SbomDocumentRepository documents;

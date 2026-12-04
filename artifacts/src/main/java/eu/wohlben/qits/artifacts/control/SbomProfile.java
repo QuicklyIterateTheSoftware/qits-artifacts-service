@@ -23,7 +23,7 @@ import jakarta.enterprise.context.ApplicationScoped;
  *
  * <p><b>The identity is the {@code SoftwareRelease} identity</b> — {@code (packageType, packageName,
  * version)} verbatim — which is what lets a consumer of that event fetch the document with no
- * translation step, and what makes this one shared attachment mechanism for maven, npm, docker and
+ * translation step, and what makes this one shared attachment mechanism for maven, npm, docker, go and
  * daemon artifacts alike where each of those wires could carry no metadata of its own.
  *
  * <p>Documents are immutable in the first-write-wins sense: a re-PUT of an existing identity answers

@@ -136,6 +136,9 @@ public class ProviderStates {
   // qits-3108: qits-maintenance's LatestResolver reads a Go module's @v/list (qits-3115).
   public static final String A_GO_MODULE = "a go module published at a version";
   public static final String NO_GO_MODULE = "no go module with the given path";
+  // qits-3164: the qits CLI's Go publish PUTs the .mod first, then the .zip
+  public static final String A_GO_MOD_WITHOUT_ITS_ZIP =
+      "a go module version with its go.mod published and no zip yet";
   // round 2: what the qits CLI, the bootstrap and qits-orchestrator asked for besides
   public static final String A_MAVEN_JAR = "a maven jar published at a version";
   public static final String NO_MAVEN_JAR = "no maven jar published at the version";
@@ -1161,6 +1164,7 @@ public class ProviderStates {
     states.put(NO_IMAGE, this::noImage);
     states.put(A_GO_MODULE, this::aGoModule);
     states.put(NO_GO_MODULE, this::noGoModule);
+    states.put(A_GO_MOD_WITHOUT_ITS_ZIP, this::aGoModWithoutItsZip);
     states.put(A_MAVEN_JAR, this::aMavenJar);
     states.put(NO_MAVEN_JAR, this::noMavenJar);
     states.put(AN_NPM_CONTENT_HASH, this::anNpmContentHash);
@@ -1300,6 +1304,21 @@ public class ProviderStates {
                     .setParameter(3, ABSENT_IMAGE)
                     .executeUpdate();
               }
+              // The contract Go modules (qits-3164): the upload interactions publish them anew.
+              for (String table : List.of("go_module_file", "go_module_version")) {
+                entityManager
+                    .createNativeQuery(
+                        "delete from " + table + " where repository = ?1 and module_path in ?2")
+                    .setParameter(1, ArtifactsRepositorySeeder.GO)
+                    .setParameter(2, GO_MODULES)
+                    .executeUpdate();
+              }
+              entityManager
+                  .createNativeQuery(
+                      "delete from content_hash where repository = ?1 and package_name in ?2")
+                  .setParameter(1, ArtifactsRepositorySeeder.GO)
+                  .setParameter(2, GO_MODULES)
+                  .executeUpdate();
             });
   }
 
@@ -2403,24 +2422,60 @@ public class ProviderStates {
   /** A calver release as Go spells it: 2100.101.10101 is v0.21000101.10101. */
   static final String GO_VERSION = "v0.21000101.10101";
 
+  /** A module whose go.mod is published and whose zip is not: what the zip upload lands on. */
+  static final String GO_ZIPLESS_MODULE = "qits.localhost/contract-zipless-module";
+
+  /** Every contract module path, which {@link #cleanUp} removes. */
+  private static final List<String> GO_MODULES =
+      List.of(GO_MODULE, GO_ABSENT_MODULE, GO_ZIPLESS_MODULE);
+
+  /** The go.mod of a contract module, as the qits CLI uploads it and packs it in the zip. */
+  static String goMod(String module) {
+    return "module " + module + "\n\ngo 1.24\n";
+  }
+
+  /** The zip of a contract module at {@link #GO_VERSION}: its go.mod and one source file. */
+  static byte[] goModuleZip(String module) {
+    String prefix = module + "@" + GO_VERSION + "/";
+    Map<String, byte[]> entries = new java.util.LinkedHashMap<>();
+    entries.put(prefix + "go.mod", goMod(module).getBytes(StandardCharsets.UTF_8));
+    entries.put(prefix + "contract.go", "package contract\n".getBytes(StandardCharsets.UTF_8));
+    return goZip(entries);
+  }
+
   /** One Go module version published as the qits CLI publishes it: its .mod, then its .zip. */
   private Setup aGoModule() {
-    byte[] goMod = ("module " + GO_MODULE + "\n\ngo 1.24\n").getBytes(StandardCharsets.UTF_8);
-    String prefix = GO_MODULE + "@" + GO_VERSION + "/";
-    Map<String, byte[]> entries = new java.util.LinkedHashMap<>();
-    entries.put(prefix + "go.mod", goMod);
-    entries.put(prefix + "contract.go", "package contract\n".getBytes(StandardCharsets.UTF_8));
-    byte[] zip = goZip(entries);
-    String base = "/artifacts/go/" + ArtifactsRepositorySeeder.GO + "/" + GO_MODULE + "/@v/" + GO_VERSION;
+    publishGoMod(GO_MODULE);
     expect(
         201,
-        given().urlEncodingEnabled(false).contentType("text/plain").body(goMod).put(base + ".mod"),
-        "the go.mod publish");
-    expect(
-        201,
-        given().urlEncodingEnabled(false).contentType("application/zip").body(zip).put(base + ".zip"),
+        given()
+            .urlEncodingEnabled(false)
+            .contentType("application/zip")
+            .body(goModuleZip(GO_MODULE))
+            .put(goBase(GO_MODULE) + ".zip"),
         "the module zip publish");
     return new Setup(goParams(GO_MODULE), List.of());
+  }
+
+  /** The first half of the CLI's publish: the .mod is stored, the .zip has not arrived. */
+  private Setup aGoModWithoutItsZip() {
+    publishGoMod(GO_ZIPLESS_MODULE);
+    return new Setup(goParams(GO_ZIPLESS_MODULE), List.of());
+  }
+
+  private void publishGoMod(String module) {
+    expect(
+        201,
+        given()
+            .urlEncodingEnabled(false)
+            .contentType("text/plain; charset=utf-8")
+            .body(goMod(module).getBytes(StandardCharsets.UTF_8))
+            .put(goBase(module) + ".mod"),
+        "the go.mod publish");
+  }
+
+  private static String goBase(String module) {
+    return "/artifacts/go/" + ArtifactsRepositorySeeder.GO + "/" + module + "/@v/" + GO_VERSION;
   }
 
   /** The Go repository exists; nothing was published under the module path. */
@@ -2441,7 +2496,8 @@ public class ProviderStates {
     try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(out)) {
       for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
         java.util.zip.ZipEntry zipEntry = new java.util.zip.ZipEntry(entry.getKey());
-        zipEntry.setTime(4_102_444_800_000L);
+        // Local fields, not an instant: the bytes must not depend on the JVM time zone.
+        zipEntry.setTimeLocal(java.time.LocalDateTime.of(2100, 1, 1, 0, 0));
         zip.putNextEntry(zipEntry);
         zip.write(entry.getValue());
         zip.closeEntry();

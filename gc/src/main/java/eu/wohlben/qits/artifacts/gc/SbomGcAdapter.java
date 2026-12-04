@@ -1,6 +1,7 @@
 package eu.wohlben.qits.artifacts.gc;
 
 import eu.wohlben.qits.artifacts.control.DaemonBinariesProfile;
+import eu.wohlben.qits.artifacts.control.GoModulesProfile;
 import eu.wohlben.qits.artifacts.control.MavenLayout;
 import eu.wohlben.qits.artifacts.control.MavenPackagesProfile;
 import eu.wohlben.qits.artifacts.control.NpmPackagesProfile;
@@ -8,10 +9,12 @@ import eu.wohlben.qits.artifacts.control.OciImagesProfile;
 import eu.wohlben.qits.artifacts.control.SbomProfile;
 import eu.wohlben.qits.artifacts.control.SbomRegistryCollection;
 import eu.wohlben.qits.artifacts.entity.DaemonBinary;
+import eu.wohlben.qits.artifacts.entity.GoModuleFile;
 import eu.wohlben.qits.artifacts.entity.OciTag;
 import eu.wohlben.qits.artifacts.entity.SbomDocument;
 import eu.wohlben.qits.artifacts.gc.dto.GcIdentity;
 import eu.wohlben.qits.artifacts.persistence.DaemonBinaryRepository;
+import eu.wohlben.qits.artifacts.persistence.GoModuleFileRepository;
 import eu.wohlben.qits.artifacts.persistence.MavenArtifactRepository;
 import eu.wohlben.qits.artifacts.persistence.NpmVersionRepository;
 import eu.wohlben.qits.artifacts.persistence.OciTagRepository;
@@ -20,12 +23,14 @@ import eu.wohlben.qits.blobstore.entity.ArtifactRepository;
 import eu.wohlben.qits.blobstore.persistence.ArtifactRepositoryRepository;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
@@ -122,6 +127,17 @@ public class SbomGcAdapter implements GcTypeAdapter {
   @Inject NpmVersionRepository npmVersions;
   @Inject OciTagRepository ociTags;
   @Inject DaemonBinaryRepository daemonBinaries;
+  @Inject GoModuleFileRepository goFiles;
+
+  /**
+   * {@code qits.<QITS_DOMAIN>}: a Go document names its module below this prefix, as the release
+   * postlude's {@code --name} does. Unset, no Go module is found present and the belt alone keeps.
+   */
+  @ConfigProperty(name = "qits.artifacts.go.internal-module-prefix")
+  Optional<String> goModulePrefix;
+
+  /** The Go version the platform publishes for a calver release: {@code v0.<YYYYMMDD>.<HMMSS>}. */
+  static final Pattern GO_RELEASE = Pattern.compile("v0\\.(\\d{4})(\\d{4})\\.(\\d+)");
 
   @Override
   public String type() {
@@ -203,6 +219,9 @@ public class SbomGcAdapter implements GcTypeAdapter {
    *   <li>{@code docker} — {@code <repository>/<image>}, the full image name every image pin
    *       spells; any {@code oci_tag} row of that image whose tag is the version.
    *   <li>{@code daemon} — any {@code daemon_binary} row of that name.
+   *   <li>{@code go} — the module path below {@code qits.<QITS_DOMAIN>/}; any {@code
+   *       go_module_file} row of that module, its {@code v0.YYYYMMDD.HMMSS} version read back as the
+   *       calver the document carries (qits-3164).
    * </ul>
    */
   private Set<String> presentVersions(
@@ -256,11 +275,39 @@ public class SbomGcAdapter implements GcTypeAdapter {
           }
         }
       }
+      case "go" -> {
+        if (goModulePrefix.isEmpty()) {
+          return versions;
+        }
+        String module = goModulePrefix.get() + "/" + packageName;
+        for (String repository : named(stores, GoModulesProfile.KEY)) {
+          for (GoModuleFile row :
+              goFiles.<GoModuleFile>list(
+                  "repository = ?1 and modulePath = ?2", repository, module)) {
+            String calver = calverOf(row.version);
+            if (calver != null) {
+              versions.add(calver);
+            }
+          }
+        }
+      }
       default -> {
         // A type SbomPaths admits and no store here holds: nothing to be present in.
       }
     }
     return versions;
+  }
+
+  /**
+   * The calver a platform Go version was published from: {@code v0.20261204.81632} is {@code
+   * 2026.1204.81632}, {@code v0.20260906.1} is {@code 2026.906.1}. Null for any other version.
+   */
+  static String calverOf(String goVersion) {
+    java.util.regex.Matcher matched = GO_RELEASE.matcher(goVersion);
+    if (!matched.matches()) {
+      return null;
+    }
+    return matched.group(1) + "." + Integer.parseInt(matched.group(2)) + "." + matched.group(3);
   }
 
   /** The names of the repositories of one stored type. */
@@ -331,7 +378,7 @@ public class SbomGcAdapter implements GcTypeAdapter {
     return new GcStrategy.Applied(deleted, withheld, errors);
   }
 
-  /** The declared artifact type, up to the first {@code /} — {@code npm|maven|docker|daemon}. */
+  /** The declared artifact type, up to the first {@code /} — {@code npm|maven|docker|daemon|go}. */
   private static String packageTypeOf(String identity) {
     return identity.substring(0, identity.indexOf('/'));
   }

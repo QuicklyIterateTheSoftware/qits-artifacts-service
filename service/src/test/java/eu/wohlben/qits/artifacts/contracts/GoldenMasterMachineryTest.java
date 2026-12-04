@@ -174,9 +174,14 @@ class GoldenMasterMachineryTest {
     Files.writeString(dir.resolve("index.json"), "{}");
     Files.writeString(dir.resolve("s/getDocsFile.html"), "<!doctype html>\n");
     Files.writeString(dir.resolve("s/listDocsSites.json"), "{}");
-    Files.writeString(dir.resolve("s/notes.txt"), "not a recording");
+    Files.writeString(dir.resolve("s/listGoModuleVersions.txt"), "v0.1.0\n");
+    Files.writeString(dir.resolve("s/notes.log"), "not a recording");
     assertEquals(
-        List.of("index.json", "s/getDocsFile.html", "s/listDocsSites.json"),
+        List.of(
+            "index.json",
+            "s/getDocsFile.html",
+            "s/listDocsSites.json",
+            "s/listGoModuleVersions.txt"),
         GoldenMasterRecordingTest.committedRecordings(dir));
   }
 

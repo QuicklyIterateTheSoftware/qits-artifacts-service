@@ -30,7 +30,7 @@ public class SbomDocument extends PanacheEntityBase {
   /** The {@code sboms} repository row — the seeded namespace. */
   @Id public String repository;
 
-  /** The declared artifact type, verbatim from the pipeline: {@code npm|maven|docker|daemon}. */
+  /** The declared artifact type, verbatim from the pipeline: {@code npm|maven|docker|daemon|go}. */
   @Id
   @Column(name = "package_type", length = 16)
   public String packageType;

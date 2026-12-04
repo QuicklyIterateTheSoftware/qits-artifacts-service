@@ -313,6 +313,33 @@ paths:
       responses:
         "200": { description: "text/plain, one version per line, in semver order." }
         "404": { description: "No version of the module is published." }
+  /artifacts/go/go/{module}/@v/{version}.mod:
+    put:
+      operationId: putGoModuleMod
+      summary: Publishes the go.mod of one module version (qits-3164). The qits CLI sends it before the zip.
+      parameters:
+        - { name: module, in: path, required: true, description: "The module path, case-encoded (!x); its slashes stay literal.", schema: { type: string } }
+        - { name: version, in: path, required: true, description: "v0.YYYYMMDD.HMMSS for a platform release.", schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          "text/plain": { schema: { type: string } }
+      responses:
+        "201": { description: "Stored (text/plain `stored`)." }
+  /artifacts/go/go/{module}/@v/{version}.zip:
+    put:
+      operationId: putGoModuleZip
+      summary: Publishes the zip of one module version (qits-3164). Its go.mod must equal the published .mod. X-Artifacts-Content-Hash records the version's content hash.
+      parameters:
+        - { name: module, in: path, required: true, description: "The module path, case-encoded (!x); its slashes stay literal.", schema: { type: string } }
+        - { name: version, in: path, required: true, description: "v0.YYYYMMDD.HMMSS for a platform release.", schema: { type: string } }
+        - { name: X-Artifacts-Content-Hash, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          "application/zip": { schema: { type: string, format: binary } }
+      responses:
+        "201": { description: "Stored (text/plain `stored`)." }
 components:
   schemas:
     # The docs wire's JSON answers (qits-1951), as DocsRoutes writes them. metadata is present only

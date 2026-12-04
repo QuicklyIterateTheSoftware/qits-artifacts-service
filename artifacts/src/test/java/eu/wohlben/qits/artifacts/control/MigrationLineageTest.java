@@ -432,6 +432,15 @@ class MigrationLineageTest {
     assertTrue(
         wrongType.getMessage().toUpperCase(Locale.ROOT).contains("CK_SBOM_DOCUMENT_PACKAGE_TYPE"),
         wrongType.getMessage());
+
+    // V10 (qits-3164): a Go module's document, as the Go release postlude submits it.
+    execute(
+        "insert into sbom_document (repository, package_type, package_name, version, blob_id,"
+            + " size_bytes, spec_version, created_at) values ('sboms', 'go',"
+            + " 'qits-eventstream-golib/outbox', '2026.1204.81632', '" + "e".repeat(64)
+            + "', 1, '1.5', current_timestamp)");
+    assertEquals(
+        1, count("select count(*) from sbom_document where package_type = 'go'"));
   }
 
   @Test

@@ -801,7 +801,8 @@ the encoded `%40qits%2Fangular` names no package and answers 404.
 
 **The path IS the `SoftwareRelease` identity** — `(packageType, packageName, version)` spelled
 exactly as qits-ci announces it, so a consumer of that event fetches the document with no
-translation step. `packageType` is one of `npm`, `maven`, `docker`, `daemon`; the name is variable
+translation step. `packageType` is one of `npm`, `maven`, `docker`, `daemon`, `go` (a Go module's
+name is its path below `qits.<QITS_DOMAIN>/`, its version the release calver); the name is variable
 depth (`eu.wohlben.qits:qits-eventstream`, `@qits/ui-components`, `qits/qits-artifacts`), which is
 why `/-/` separates it from the version, npm's separator reused as `DocsPaths` reuses it. There is
 **no repository segment**: there is exactly one `sboms` row, so a segment naming it would be a

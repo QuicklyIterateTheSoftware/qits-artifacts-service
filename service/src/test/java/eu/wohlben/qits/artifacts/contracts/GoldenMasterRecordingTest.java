@@ -94,9 +94,9 @@ class GoldenMasterRecordingTest {
    * The extensions a recorded answer is written under — what the stale-file sweep looks for: JSON
    * documents, and the text documents {@link Op#textAnswer} records: a screenshot freeze ({@code
    * html}, qits-2041), a markdown story and an OpenAPI document ({@code md}, {@code yml},
-   * qits-2337).
+   * qits-2337), and a plain-text answer such as a Go version list ({@code txt}, qits-3164).
    */
-  static final Set<String> RECORDED_EXTENSIONS = Set.of("json", "html", "md", "yml");
+  static final Set<String> RECORDED_EXTENSIONS = Set.of("json", "html", "md", "yml", "txt");
 
   /**
    * One recorded interaction. Build it with {@link #op}.
@@ -368,6 +368,8 @@ class GoldenMasterRecordingTest {
   private static final String IMAGE_MANIFEST = "/v2/{name}/manifests/{tag}";
   private static final String IMAGE_TAGS = "/v2/{name}/tags/list";
   private static final String GO_VERSION_LIST = "/artifacts/go/go/{module}/@v/list";
+  private static final String GO_MOD = "/artifacts/go/go/{module}/@v/{version}.mod";
+  private static final String GO_ZIP = "/artifacts/go/go/{module}/@v/{version}.zip";
 
   /** The headers a stored binary answers with, which the CLI and the bootstrap read. */
   private static final String[] DIGEST_HEADERS = {
@@ -638,13 +640,28 @@ class GoldenMasterRecordingTest {
               op(ProviderStates.NO_IMAGE, "listImageTags", "GET", IMAGE_TAGS, 200)
                   .query("n", "1000")
                   .build(),
-              // --- Go (qits-3108): qits-maintenance's LatestResolver (qits-3115). The list is plain
-              // text, one version per line, so it is recorded as status and type only.
+              // --- Go (qits-3108): qits-maintenance's LatestResolver (qits-3115) and the qits CLI.
+              // The list is plain text, one version per line, recorded verbatim (qits-3164).
               op(ProviderStates.A_GO_MODULE, "listGoModuleVersions", "GET", GO_VERSION_LIST, 200)
-                  .raw()
+                  .textAnswer("txt")
                   .headers("Content-Type")
                   .build(),
               op(ProviderStates.NO_GO_MODULE, "listGoModuleVersions", "GET", GO_VERSION_LIST, 404)
+                  .build(),
+              // The qits CLI's Go publish (qits-3109, GoPublisher): the .mod first, then the .zip,
+              // whose go.mod must equal the .mod. The CLI sends no .info. It also sends
+              // X-Artifacts-Content-Hash on the .zip; a consumer adds that header itself.
+              op(ProviderStates.NO_GO_MODULE, "putGoModuleMod", "PUT", GO_MOD, 201)
+                  .text(
+                      "text/plain; charset=utf-8",
+                      ProviderStates.goMod(ProviderStates.GO_ABSENT_MODULE))
+                  .raw()
+                  .build(),
+              op(ProviderStates.A_GO_MOD_WITHOUT_ITS_ZIP, "putGoModuleZip", "PUT", GO_ZIP, 201)
+                  .binary(
+                      "application/zip",
+                      ProviderStates.goModuleZip(ProviderStates.GO_ZIPLESS_MODULE))
+                  .raw()
                   .build(),
               // --- the store and its GC: qits-orchestrator
               op(ProviderStates.A_STORE_WITH_CONTENT, "getStoreSummary", "GET", "/artifacts/api/store/summary", 200)

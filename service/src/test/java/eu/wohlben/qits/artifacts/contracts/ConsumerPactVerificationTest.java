@@ -367,6 +367,11 @@ class ConsumerPactVerificationTest {
     return states.params(ProviderStates.NO_GO_MODULE);
   }
 
+  @State(ProviderStates.A_GO_MOD_WITHOUT_ITS_ZIP)
+  Map<String, String> aGoModWithoutItsZip() {
+    return states.params(ProviderStates.A_GO_MOD_WITHOUT_ITS_ZIP);
+  }
+
   @State(ProviderStates.A_MAVEN_JAR)
   Map<String, String> aMavenJar() {
     return states.params(ProviderStates.A_MAVEN_JAR);

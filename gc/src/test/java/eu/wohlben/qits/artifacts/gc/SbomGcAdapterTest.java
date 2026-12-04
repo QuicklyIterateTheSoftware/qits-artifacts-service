@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import eu.wohlben.qits.artifacts.control.DaemonBinariesProfile;
+import eu.wohlben.qits.artifacts.control.GoModulesProfile;
 import eu.wohlben.qits.artifacts.control.LiveBlobCensus;
 import eu.wohlben.qits.artifacts.control.MavenPackagesProfile;
 import eu.wohlben.qits.artifacts.control.NpmPackagesProfile;
 import eu.wohlben.qits.artifacts.control.OciImagesProfile;
 import eu.wohlben.qits.artifacts.control.OciMediaTypes;
 import eu.wohlben.qits.artifacts.control.SbomProfile;
+import eu.wohlben.qits.artifacts.entity.GoModuleFile;
 import eu.wohlben.qits.artifacts.entity.MavenArtifact;
 import eu.wohlben.qits.artifacts.entity.NpmVersion;
 import eu.wohlben.qits.artifacts.entity.OciManifest;
@@ -217,6 +219,51 @@ class SbomGcAdapterTest extends GcFixture {
     assertEquals(
         SbomGcAdapter.KEPT_ARTIFACT_PRESENT,
         ruleFor(plan.kept(), "daemon/qits-ci-daemon@2026.601.10"));
+  }
+
+  @Test
+  void aReleasedGoDocumentIsKeptWhileItsModuleVersionIsStillStored() throws Exception {
+    // qits-3164: go names the module below the platform prefix, and the version is the calver the
+    // module was published from as v0.YYYYMMDD.HMMSS. The fourth-oldest document's module version
+    // is gone; the third-oldest one's is here, under its Go spelling.
+    repository();
+    repositoryService.ensure("go", GoModulesProfile.KEY);
+    String name = "qits-eventstream-golib/outbox";
+    String zip = store(filled(93, (byte) 93));
+    QuarkusTransaction.requiringNew()
+        .run(
+            () -> {
+              GoModuleFile row = new GoModuleFile();
+              row.repository = "go";
+              row.modulePath = "qits.localhost/" + name;
+              row.version = "v0.20260601.10";
+              row.kind = GoModuleFile.ZIP;
+              row.blobId = zip;
+              row.sizeBytes = 93;
+              row.createdAt = Instant.now();
+              goFiles.persist(row);
+            });
+    String doomed = store(filled(140, (byte) 40));
+    backdate(doomed, Duration.ofDays(30));
+    sbomRow(SBOM_REPO, "go", name, "2026.501.5", doomed, daysAgo(500), null);
+    for (String version : List.of("2026.601.10", "2026.701.20", "2026.801.30")) {
+      String bytes = store(("go" + version).getBytes(StandardCharsets.UTF_8));
+      sbomRow(SBOM_REPO, "go", name, version, bytes, daysAgo(300), null);
+    }
+
+    GcStrategy.Plan plan = strategy.plan(census.take(), GcPins.none());
+
+    assertEquals(List.of("go/" + name + "@2026.501.5"), identities(plan.dead()));
+    assertEquals(
+        SbomGcAdapter.KEPT_ARTIFACT_PRESENT, ruleFor(plan.kept(), "go/" + name + "@2026.601.10"));
+  }
+
+  @Test
+  void aGoVersionReadsBackAsTheCalverItWasPublishedFrom() {
+    assertEquals("2026.1204.81632", SbomGcAdapter.calverOf("v0.20261204.81632"));
+    assertEquals("2026.906.1", SbomGcAdapter.calverOf("v0.20260906.1"));
+    assertEquals(null, SbomGcAdapter.calverOf("v1.2.3"));
+    assertEquals(null, SbomGcAdapter.calverOf("v0.20261204.81632-rc.1"));
   }
 
   @Test

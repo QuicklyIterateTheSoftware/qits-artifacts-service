@@ -301,6 +301,25 @@ class SbomRegistryTest {
   }
 
   @Test
+  void aGoModuleDocumentPublishesUnderItsModuleNameAndReadsBack() {
+    // qits-3164: the Go release postlude submits `--type go --name <module below the prefix>`, a
+    // nested module's name holding a slash, at the release's calver.
+    String version = version();
+    String name = "qits-eventstream-golib/outbox";
+
+    try (SbomClient sboms = client()) {
+      byte[] document = TinySbom.document(name, version);
+      HttpResponse<String> published = sboms.put("go", name, version, document);
+      assertEquals(201, published.statusCode(), published.body());
+      assertEquals("go", new JsonObject(published.body()).getString("packageType"));
+
+      HttpResponse<byte[]> served = sboms.get("go", name, version);
+      assertEquals(200, served.statusCode());
+      assertArrayEquals(document, served.body());
+    }
+  }
+
+  @Test
   void anUnknownPackageTypeIsAFourHundredNamingTheAllowedSet() {
     // 400 and not 404, and the grammar is loose on purpose so it can be: a 404 would read as "no
     // such route" and send a publisher looking for a mount point rather than at its own spelling.
@@ -310,7 +329,7 @@ class SbomRegistryTest {
       HttpResponse<String> refused =
           sboms.put("gem", "sinatra", version, TinySbom.document("sinatra", version));
       assertEquals(400, refused.statusCode(), refused.body());
-      assertTrue(refused.body().contains("daemon, docker, maven, npm"), refused.body());
+      assertTrue(refused.body().contains("daemon, docker, go, maven, npm"), refused.body());
 
       // The reads answer the same way — a misspelled type must not mean "unknown type" from one
       // verb and "not found" from another.
