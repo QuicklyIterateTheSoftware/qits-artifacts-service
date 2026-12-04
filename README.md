@@ -56,7 +56,8 @@ the mirror's DAOs are live beans here. See "The pull-through mirror".
     java -jar service/target/quarkus-app/quarkus-run.jar   # :8080 — blobs /artifacts/api/**,
                                                            #         npm /artifacts/npm/**, maven /artifacts/maven/**,
                                                            #         docs /artifacts/docs/**, daemons /artifacts/daemons/**,
-                                                           #         sboms /artifacts/sboms/**, images /v2/**
+                                                           #         sboms /artifacts/sboms/**, go /artifacts/go/**,
+                                                           #         images /v2/**
 
     ./mvnw verify -Dnative
     ./service/target/qits-artifacts                        # same routes, ~35ms to listening
@@ -283,6 +284,7 @@ without naming itself:
 | `/artifacts/daemons/` | **401**, plain | `qits-publish daemon submit` and the bootstrap's own publisher hold the bearer; nothing here speaks the docker token dance |
 | `/artifacts/docs/` | **401**, plain | the `java-service` archetype's `curl -H "Authorization: Bearer …"`, `qits-publish docs submit`, and five repositories' hand-written copies of the same block. A raw `curl` reads a challenge as a reason to prompt for a password nobody is standing there to type |
 | `/artifacts/sboms/` | **401**, plain | `qits-publish sbom submit`, from the composed postlude |
+| `/artifacts/go/` (`PUT`) | **401**, plain | the qits CLI's Go publish (qits-3109) sends the run's bearer. Closed from its first day (qits-3108): it never had an uncredentialed publisher |
 
 **npm and docs were the last two, and they were the two that had to wait for a wrapper release.**
 Their publishers are archetypes in qits-qits, so the credentialing change reached CI only when that
@@ -629,6 +631,28 @@ deployment brought — so nothing is left behind to omit from a
 listing and no path through this service dials Central. A build resolving third-party jars declares
 the mirror as its repository; `distributionManagement` still names this one.
 
+## The Go modules
+
+The hosted half of qits-registries-javalib's `go` module (qits-3108): the GOPROXY protocol at
+`/artifacts/go/<repository>/…`. The `go` row (type `go-modules`) is seeded, so
+`GOPROXY=https://registry.qits.<domain>/artifacts/go/go` with `GONOSUMDB`/`GOPRIVATE` set to the
+prefix reaches it. The cache type `go-proxy` is qits-mirror's and is excluded from bean discovery
+here, as the other three cache profiles are.
+
+```
+PUT      /artifacts/go/go/<module>/@v/<version>.mod|.zip|.info   publish (CI run's bearer only)
+GET|HEAD /artifacts/go/go/<module>/@v/list|<version>.info|.mod|.zip, /<module>/@latest
+```
+
+A version is published once its `.mod` and `.zip` are both stored; every file is immutable.
+Versions are the release calver in Go's spelling, `v0.YYYYMMDD.HMMSS` (no leading zeros:
+`2026.1204.81632` is `v0.20261204.81632`). The repository takes only modules under
+`qits.artifacts.go.internal-module-prefix`, which this service sets to `qits.${QITS_DOMAIN}`: the
+prefix holds the platform domain, so it is never written down. Reads are anonymous like every read
+here. The `.zip` PUT records its `X-Artifacts-Content-Hash` in the ledger as ecosystem `go` (see
+"Content hashes"). The tables (`go_module_file`, `go_module_version`, and the empty cache table
+`go_proxy_document`) are V9's.
+
 ## The daemon binaries
 
 `DaemonRoutes` serves the platform's own executables at `/artifacts/daemons/<name>/<version>`.
@@ -812,8 +836,8 @@ no-op default. First write wins: an equal value is a no-op, a different one a 40
 opaque here — the qits CLI computes it, this service never recomputes it.
 
 ```
-GET /artifacts/content-hashes/<maven|npm>/<name>/-/newest      the highest stored version
-GET /artifacts/content-hashes/<maven|npm>/<name>/-/<version>   that version
+GET /artifacts/content-hashes/<maven|npm|go>/<name>/-/newest      the highest stored version
+GET /artifacts/content-hashes/<maven|npm|go>/<name>/-/<version>   that version
 → 200 {"ecosystem","name","version","contentHash"}             contentHash null when none recorded
 → 404 no such version / no version at all / unknown ecosystem; anything else is a 5xx
 ```
@@ -821,6 +845,8 @@ GET /artifacts/content-hashes/<maven|npm>/<name>/-/<version>   that version
 `<name>` is `groupId:artifactId` or the npm name (`@qits/foo`), `SbomPaths`' grammar. Both read
 the hosted repository (`maven`, `npm`). A maven version exists when its pom is stored; snapshots
 are skipped. "Newest" is `MavenVersionOrder` / `NpmSemver` precedence, never `dist-tags.latest`.
+For `go`, `<name>` is the module path, read from the hosted `go` repository; a version exists when
+its `.mod` and `.zip` are both stored, and "newest" is semver precedence (`GoVersion.ORDER`).
 Reads are anonymous, like every read here. The GC adapters delete a version's row with the version.
 ## The explorer API
 
@@ -1764,6 +1790,15 @@ The row-less legacy ELF blobs are untouched by all of this and cannot be reached
 becomes a candidate only by *losing* its last identity row, and those never had one. The settlement's
 answer to them is an ops action, once, by hand.
 
+### `go-modules`, on the own engine (qits-3108)
+
+`GoModulesGcAdapter`: one identity per module **version** (`module@version`), its `.info`, `.mod`
+and `.zip` collected together through `GoRegistryCollection`, with its content-hash row. Kept, in
+order: a version some go.mod on main requires (qits-maintenance's `go` pins, qits-3115); anything
+the go.mod `require`s of the kept set reach (`GoKeepClosure`, because Go's version selection reads
+the go.mod of every version in the graph); the newest two releases per module. It fails closed like
+maven: a kept version whose go.mod cannot be read keeps every Go identity that run. No tombstone.
+
 ### What the plan says
 
 ```jsonc
@@ -1933,6 +1968,7 @@ app's `application.properties` overrides them.
 | `qits.artifacts.gc.pins.workspaces-timeout` | `PT10S` | per-request timeout on that fetch |
 | `qits.artifacts.gc.pins.projects-base-url` | `https://projects.qits.${QITS_DOMAIN}/projects/api` | where a run reads the images an agent or refinement start would pull today (`GET /projects/api/pins`). All five pin reads go to the source's edge host with this service's own `qits:system` bearer (qits-1410); `QITS_DOMAIN` has no default |
 | `qits.artifacts.gc.pins.projects-timeout` | `PT10S` | per-request timeout on that fetch |
+| `qits.artifacts.go.internal-module-prefix` | `qits.${QITS_DOMAIN}` | the platform's Go module prefix: the hosted `go` repository takes only modules under it (qits-3108). Set in the service's `application.properties`; the library ships no default |
 | `qits.artifacts.gc.type.<wire-name>.strategy` | per type, see "The settlement" | which engine collects a repository type: `own` or `excluded` here — the `cache` engine is qits-platform-mirror's. Every registered type must have one, and a missing entry is refused, not defaulted |
 | `qits.artifacts.gc.type.<wire-name>.window` | `P0D` for all six own types | how long an identity may sit unaccessed before it is eligible, ISO-8601. At the shipped zero the keep-classes are the whole retention policy. Absent for an `excluded` type |
 | `qits.auth.machine.required` | `true` (`%dev`/`%test`: `false`) | the machine-token rollout gate, shipped at its live value since qits-765 (it used to arrive as `QITS_AUTH_MACHINE_REQUIRED=true` from qits-configuration). Off, the JSON admin write surface is open — network trust — and every wire accepts an anonymous publish, because the OIDC tenant follows this same key and a refusal would be demanding a credential nothing could validate. On, its writes need a bearer with `aud=qits-platform`, `PublishGuard` validates a bearer presented on a publish route, and a publish carrying none is refused on all six wires |

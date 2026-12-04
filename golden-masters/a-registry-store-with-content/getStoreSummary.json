@@ -11,5 +11,6 @@
   "daemonBinaryBytes": 0,
   "docsBytes": 0,
   "sbomBytes": 0,
+  "goModuleBytes": 0,
   "diskTotalBytes": 0
 }

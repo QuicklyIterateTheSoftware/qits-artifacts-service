@@ -2,6 +2,9 @@ package eu.wohlben.qits.contenthash;
 
 import eu.wohlben.qits.artifacts.control.ArtifactsRepositorySeeder;
 import eu.wohlben.qits.artifacts.control.JpaContentHashLedger;
+import eu.wohlben.qits.artifacts.control.GoRegistryService;
+import eu.wohlben.qits.artifacts.control.GoVersion;
+import eu.wohlben.qits.artifacts.entity.GoModuleFile;
 import eu.wohlben.qits.artifacts.control.MavenLayout;
 import eu.wohlben.qits.artifacts.control.MavenRegistryService;
 import eu.wohlben.qits.artifacts.control.MavenVersionOrder;
@@ -23,7 +26,7 @@ import java.util.Optional;
 import org.jboss.logging.Logger;
 
 /**
- * The content-hash read, at {@code /artifacts/content-hashes/<maven|npm>/<name>/-/<version|newest>}
+ * The content-hash read, at {@code /artifacts/content-hashes/<maven|npm|go>/<name>/-/<version|newest>}
  * (epic qits-620).
  *
  * <p>Answers which version of a name exists and what content hash its publisher recorded — the
@@ -54,6 +57,7 @@ public class ContentHashRoutes {
 
   @Inject MavenRegistryService maven;
   @Inject NpmRegistryService npm;
+  @Inject GoRegistryService go;
   @Inject JpaContentHashLedger ledger;
 
   void init(@Observes Router router) {
@@ -85,7 +89,11 @@ public class ContentHashRoutes {
     String requested = rc.pathParam("version");
 
     List<String> versions =
-        "maven".equals(ecosystem) ? mavenVersions(name) : npmVersions(name);
+        switch (ecosystem) {
+          case "maven" -> mavenVersions(name);
+          case "go" -> goVersions(name);
+          default -> npmVersions(name);
+        };
     Optional<String> version =
         ContentHashPaths.NEWEST.equals(requested)
             ? versions.stream().max(orderOf(ecosystem))
@@ -170,8 +178,29 @@ public class ContentHashRoutes {
         .toList();
   }
 
+  /**
+   * The published versions of a Go module in the hosted {@code go} repository: those with both a
+   * {@code .mod} and a {@code .zip}, which is what {@code @v/list} calls published. The name is the
+   * module path as the go.mod spells it (real case), which is how the library stores it.
+   */
+  private List<String> goVersions(String module) {
+    java.util.Map<String, java.util.Set<String>> kinds = new java.util.HashMap<>();
+    for (GoRegistryService.FileRef file : go.listFiles(ArtifactsRepositorySeeder.GO, module)) {
+      kinds.computeIfAbsent(file.version(), v -> new java.util.HashSet<>()).add(file.kind());
+    }
+    return kinds.entrySet().stream()
+        .filter(e -> e.getValue().contains(GoModuleFile.MOD) && e.getValue().contains(GoModuleFile.ZIP))
+        .map(java.util.Map.Entry::getKey)
+        .filter(version -> GoVersion.parse(version) != null)
+        .toList();
+  }
+
   private static String repositoryOf(String ecosystem) {
-    return "maven".equals(ecosystem) ? ArtifactsRepositorySeeder.MAVEN : ArtifactsRepositorySeeder.NPM;
+    return switch (ecosystem) {
+      case "maven" -> ArtifactsRepositorySeeder.MAVEN;
+      case "go" -> ArtifactsRepositorySeeder.GO;
+      default -> ArtifactsRepositorySeeder.NPM;
+    };
   }
 
   /**
@@ -181,6 +210,10 @@ public class ContentHashRoutes {
   private static Comparator<String> orderOf(String ecosystem) {
     if ("maven".equals(ecosystem)) {
       return MavenVersionOrder.INSTANCE;
+    }
+    if ("go".equals(ecosystem)) {
+      // Every listed version parsed (goVersions filters), so semver precedence is total here.
+      return (left, right) -> GoVersion.ORDER.compare(GoVersion.parse(left), GoVersion.parse(right));
     }
     return (left, right) -> {
       Optional<NpmSemver> parsedLeft = NpmSemver.parse(left);

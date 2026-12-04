@@ -170,7 +170,7 @@ paths:
       operationId: getContentHash
       summary: The content hash recorded for one version of a maven or npm package.
       parameters:
-        - { name: type, in: path, required: true, schema: { type: string, enum: [maven, npm] } }
+        - { name: type, in: path, required: true, schema: { type: string, enum: [maven, npm, go] } }
         - { name: name, in: path, required: true, schema: { type: string } }
         - { name: version, in: path, required: true, schema: { type: string } }
       responses:
@@ -181,7 +181,7 @@ paths:
       operationId: getNewestContentHash
       summary: The newest version of a maven or npm package, by version order, and its content hash.
       parameters:
-        - { name: type, in: path, required: true, schema: { type: string, enum: [maven, npm] } }
+        - { name: type, in: path, required: true, schema: { type: string, enum: [maven, npm, go] } }
         - { name: name, in: path, required: true, schema: { type: string } }
       responses:
         "200": { description: "{ecosystem, name, version, contentHash}." }
@@ -304,6 +304,15 @@ paths:
         - { name: last, in: query, schema: { type: string } }
       responses:
         "200": { description: "{name, tags:[tag]}; an empty list for a name nothing was pushed under." }
+  /artifacts/go/go/{module}/@v/list:
+    get:
+      operationId: listGoModuleVersions
+      summary: The published versions of one hosted Go module (GOPROXY protocol, qits-3108).
+      parameters:
+        - { name: module, in: path, required: true, description: "The module path, case-encoded (!x); its slashes stay literal.", schema: { type: string } }
+      responses:
+        "200": { description: "text/plain, one version per line, in semver order." }
+        "404": { description: "No version of the module is published." }
 components:
   schemas:
     # The docs wire's JSON answers (qits-1951), as DocsRoutes writes them. metadata is present only

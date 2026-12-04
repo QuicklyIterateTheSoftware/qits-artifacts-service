@@ -89,6 +89,7 @@ listed at `exposure:` in `.config/qits/deployments.yml`.
 | `/artifacts/q/**` | Quarkus' non-application root (openapi, swagger-ui, health) | `quarkus.http.non-application-root-path` |
 | `/artifacts/npm/**` | raw Vert.x routes in `NpmRoutes` (the npm registry; only the hosted type is registered here) | **nothing** — a literal, and `NpmPaths.BASE` is the only place it is spelled |
 | `/artifacts/maven/**` | raw Vert.x routes in `MavenRoutes` (the maven repository; only the hosted type is registered here) | **nothing** — a literal, and `MavenPaths.BASE` is the only place it is spelled |
+| `/artifacts/go/**` | raw Vert.x routes in `GoRoutes` (the GOPROXY wire, qits-3108; only the hosted type is registered here) | **nothing** — a literal, and `GoPaths.BASE` is the only place it is spelled |
 | `/artifacts/daemons/**` | raw Vert.x routes in `DaemonRoutes` (the platform's own daemon binaries) | **nothing** — a literal, and `DaemonPaths.BASE` is the only place it is spelled |
 | `/artifacts/docs/**` | raw Vert.x routes in `DocsRoutes` (published documentation bundles) | **nothing** — a literal, and `DocsPaths.BASE` is the only place it is spelled |
 | `/artifacts/sboms/**` | raw Vert.x routes in `SbomRoutes` (the published SBOM store) | **nothing** — a literal, and `SbomPaths.BASE` is the only place it is spelled |
@@ -272,6 +273,11 @@ unchanged: re-enumerate the whole list from the profiles as they stand in the tr
 database of its own on the suite's embedded postgres and runs Flyway over the real directory,
 because every `@QuarkusTest` here wipes the tables, so what the chain leaves behind is invisible to
 all of them.
+
+**V9 (qits-3108) adds the Go tables** — `go_module_file`, `go_module_version` and the empty cache
+table `go_proxy_document` — widens `ck_artifact_repository_type` to nine types with `GO_MODULES`
+(never `GO_PROXY`, the mirror's), and lets `content_hash` take the `go` ecosystem with a module path
+up to 1024 characters.
 
 **The blob store's three tables are in this lineage too** (`blob`, `blob_content`, `blob_chunk`),
 copied verbatim from `qits-registries-javalib`'s `blobstore/src/main/resources/db/blobstore-tables.sql` — which is what

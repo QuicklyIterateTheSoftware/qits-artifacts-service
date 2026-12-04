@@ -367,6 +367,7 @@ class GoldenMasterRecordingTest {
   private static final String NPM_DIST_TAG = "/artifacts/npm/npm/-/package/{package}/dist-tags/{tag}";
   private static final String IMAGE_MANIFEST = "/v2/{name}/manifests/{tag}";
   private static final String IMAGE_TAGS = "/v2/{name}/tags/list";
+  private static final String GO_VERSION_LIST = "/artifacts/go/go/{module}/@v/list";
 
   /** The headers a stored binary answers with, which the CLI and the bootstrap read. */
   private static final String[] DIGEST_HEADERS = {
@@ -636,6 +637,14 @@ class GoldenMasterRecordingTest {
               // An image name nothing was pushed under lists no tags rather than answering 404.
               op(ProviderStates.NO_IMAGE, "listImageTags", "GET", IMAGE_TAGS, 200)
                   .query("n", "1000")
+                  .build(),
+              // --- Go (qits-3108): qits-maintenance's LatestResolver (qits-3115). The list is plain
+              // text, one version per line, so it is recorded as status and type only.
+              op(ProviderStates.A_GO_MODULE, "listGoModuleVersions", "GET", GO_VERSION_LIST, 200)
+                  .raw()
+                  .headers("Content-Type")
+                  .build(),
+              op(ProviderStates.NO_GO_MODULE, "listGoModuleVersions", "GET", GO_VERSION_LIST, 404)
                   .build(),
               // --- the store and its GC: qits-orchestrator
               op(ProviderStates.A_STORE_WITH_CONTENT, "getStoreSummary", "GET", "/artifacts/api/store/summary", 200)

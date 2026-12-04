@@ -59,6 +59,8 @@ abstract class ArtifactsTestSupport {
 
   @Inject SbomDocumentRepository sbomDocuments;
   @Inject eu.wohlben.qits.artifacts.persistence.ContentHashRepository contentHashes;
+  @Inject eu.wohlben.qits.artifacts.persistence.GoModuleFileRepository goFiles;
+  @Inject eu.wohlben.qits.artifacts.persistence.GoModuleVersionRepository goVersions;
 
   @Inject OciMirrorUpstreamRepository mirrorUpstreams;
 
@@ -98,6 +100,9 @@ abstract class ArtifactsTestSupport {
               sbomDocuments.deleteAll();
               // content_hash too: fk_content_hash_repository points at artifact_repository.
               contentHashes.deleteAll();
+              // The Go tables (qits-3108) carry the same foreign key.
+              goFiles.deleteAll();
+              goVersions.deleteAll();
               records.deleteAll();
               // The mirror upstreams too: their slug is a foreign key into artifact_repository, so
               // the pairing that makes a namespace resolvable is also what makes the wipe ordered.

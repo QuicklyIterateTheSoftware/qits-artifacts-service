@@ -140,6 +140,28 @@ class MaintenanceHttpDependencyPinsTest {
   }
 
   @Test
+  void aGoPinParsesBeforeMaintenanceSendsIt() throws IOException {
+    // qits-3108: the hosted `go` repository is this store's, and qits-maintenance starts sending
+    // go.mod requirements as `go` pins (qits-3115). Accepted here first, for the daemon case's reason.
+    try (StubPinService maintenance =
+        StubPinService.serving(
+            "/pins",
+            """
+            {"pins":[
+              {"ecosystem":"go","name":"qits.example.org/access-client","version":"v0.20261204.81632",
+               "repository":"qits-network-access-service","manifestPath":"go.mod"}
+            ]}
+            """)) {
+      List<MaintenanceDependencyPins.DependencyPin> pins = adapter(maintenance.baseUrl()).pins();
+
+      assertEquals(1, pins.size());
+      assertEquals("go", pins.get(0).ecosystem());
+      assertEquals("qits.example.org/access-client", pins.get(0).name());
+      assertEquals("v0.20261204.81632", pins.get(0).version());
+    }
+  }
+
+  @Test
   void anEcosystemThisStoreCannotFileIsRefusedRatherThanSkipped() throws IOException {
     // A pin filed into no keep-set is a keep dropped in silence, and a dropped keep is a deleted
     // artifact something still references. Refusing costs one run that reclaims nothing and names

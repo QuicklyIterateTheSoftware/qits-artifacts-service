@@ -43,7 +43,7 @@ public interface MaintenanceDependencyPins {
    * One manifest reference to an internally published version, or one daemon binary such a
    * reference carries.
    *
-   * @param ecosystem {@code maven}, {@code npm}, {@code docker} or {@code daemon} — which store the
+   * @param ecosystem {@code maven}, {@code npm}, {@code docker}, {@code daemon} or {@code go} — which store the
    *     coordinate is spelled for, and therefore which keep-set it joins. The first three are read
    *     off a manifest; {@code daemon} is derived from one of the first two, and reads here exactly
    *     as they do

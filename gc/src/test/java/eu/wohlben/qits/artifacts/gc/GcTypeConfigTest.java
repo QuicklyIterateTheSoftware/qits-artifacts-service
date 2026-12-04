@@ -10,6 +10,7 @@ import eu.wohlben.qits.blobstore.control.CiScreenshotsProfile;
 import eu.wohlben.qits.blobstore.control.CiVideosProfile;
 import eu.wohlben.qits.artifacts.control.DaemonBinariesProfile;
 import eu.wohlben.qits.artifacts.control.DocsProfile;
+import eu.wohlben.qits.artifacts.control.GoModulesProfile;
 import eu.wohlben.qits.blobstore.control.RepositoryTypeProfiles;
 import eu.wohlben.qits.artifacts.control.MavenPackagesProfile;
 import eu.wohlben.qits.artifacts.control.NpmPackagesProfile;
@@ -76,10 +77,11 @@ class GcTypeConfigTest extends GcFixture {
     assertEquals(GcPolicy.OWN, strategies.get(DaemonBinariesProfile.KEY));
     assertEquals(GcPolicy.OWN, strategies.get(DocsProfile.KEY));
     assertEquals(GcPolicy.OWN, strategies.get(SbomProfile.KEY));
+    assertEquals(GcPolicy.OWN, strategies.get(GoModulesProfile.KEY));
     assertEquals(GcPolicy.EXCLUDED, strategies.get(CiScreenshotsProfile.KEY));
     assertEquals(GcPolicy.EXCLUDED, strategies.get(CiVideosProfile.KEY));
     assertEquals(
-        8,
+        9,
         strategies.size(),
         "the cache types are not merely unconfigured here — they are unregistered");
 
@@ -89,6 +91,7 @@ class GcTypeConfigTest extends GcFixture {
     assertEquals(Duration.ZERO, config.requireWindow(DaemonBinariesProfile.KEY));
     assertEquals(Duration.ZERO, config.requireWindow(DocsProfile.KEY));
     assertEquals(Duration.ZERO, config.requireWindow(SbomProfile.KEY));
+    assertEquals(Duration.ZERO, config.requireWindow(GoModulesProfile.KEY));
     assertEquals(Optional.empty(), windows.get(CiScreenshotsProfile.KEY));
     assertEquals(Optional.empty(), windows.get(CiVideosProfile.KEY));
   }
@@ -106,6 +109,7 @@ class GcTypeConfigTest extends GcFixture {
             "ci-videos",
             "daemon-binaries",
             "docs",
+            "go-modules",
             "maven-packages",
             "npm-packages",
             "oci-images",

@@ -47,7 +47,7 @@ class GcPlanTest extends GcFixture {
    * — daemon-binaries, docs and now sboms. The cache profiles are excluded from discovery, so a
    * report has eight lines, not ten.
    */
-  private static final int REGISTERED_TYPES = 8;
+  private static final int REGISTERED_TYPES = 9;
 
   @Inject GcPlanner planner;
 
@@ -69,6 +69,7 @@ class GcPlanTest extends GcFixture {
             "CiVideosGcStrategy",
             "DaemonBinariesGcStrategy",
             "DocsGcStrategy",
+            "GoModulesGcStrategy",
             "MavenPackagesGcStrategy",
             "NpmPackagesGcStrategy",
             "OciImageGcStrategy",
@@ -124,6 +125,11 @@ class GcPlanTest extends GcFixture {
         }
         case "docs" -> {
           assertEquals("DocsGcStrategy", type.strategy());
+          assertNotNull(type.error(), "the own engine reads pins, and there are none here");
+          assertEquals(0, type.dead().size(), "a refused type plans nothing");
+        }
+        case "go-modules" -> {
+          assertEquals("GoModulesGcStrategy", type.strategy());
           assertNotNull(type.error(), "the own engine reads pins, and there are none here");
           assertEquals(0, type.dead().size(), "a refused type plans nothing");
         }

@@ -93,6 +93,8 @@ abstract class GcFixture {
   @Inject eu.wohlben.qits.artifacts.persistence.DocsFileRepository docsFiles;
   @Inject eu.wohlben.qits.artifacts.persistence.SbomDocumentRepository sbomDocuments;
   @Inject eu.wohlben.qits.artifacts.persistence.ContentHashRepository contentHashes;
+  @Inject eu.wohlben.qits.artifacts.persistence.GoModuleFileRepository goFiles;
+  @Inject eu.wohlben.qits.artifacts.persistence.GoModuleVersionRepository goVersions;
   @Inject OciMirrorUpstreamRepository mirrorUpstreams;
   @Inject OciMirrorTagCheckRepository mirrorTagChecks;
   @Inject BlobDiskIndex diskIndex;
@@ -139,6 +141,9 @@ abstract class GcFixture {
               sbomDocuments.deleteAll();
               // content_hash too: fk_content_hash_repository points at artifact_repository.
               contentHashes.deleteAll();
+              // The Go tables (qits-3108) carry the same foreign key.
+              goFiles.deleteAll();
+              goVersions.deleteAll();
               records.deleteAll();
               // The mirror upstreams too: their slug is a foreign key into artifact_repository, so
               // the pairing that makes a namespace resolvable is also what makes the wipe ordered.
@@ -184,7 +189,8 @@ abstract class GcFixture {
             "update docs_site s set published_at = least(s.published_at, ?) where exists (select 1"
                 + " from docs_file f where f.repository = s.repository and f.name = s.name and"
                 + " f.version = s.version and f.blob_id = ?)",
-            "update sbom_document set created_at = least(created_at, ?) where blob_id = ?")) {
+            "update sbom_document set created_at = least(created_at, ?) where blob_id = ?",
+            "update go_module_file set created_at = least(created_at, ?) where blob_id = ?")) {
       update(
           sql,
           statement -> {

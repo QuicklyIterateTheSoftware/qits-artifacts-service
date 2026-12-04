@@ -83,7 +83,8 @@ class MigrationLineageTest {
    * OCI_MIRROR} long after nothing here could serve one. A fresh baseline is where the set the code
    * enforces and the set the database accepts become one set. V1 listed seven; V3 re-enumerated the
    * whole check — dropped by name, re-added naming every key — to add {@code SBOMS}, which is the
-   * widening rule this list exists to keep honest.
+   * widening rule this list exists to keep honest. V9 did the same for {@code GO_MODULES}
+   * (qits-3108); its cache twin {@code GO_PROXY} stays refused with the other cache keys.
    */
   private static final List<String> DECLARED_TYPES =
       List.of(
@@ -94,11 +95,12 @@ class MigrationLineageTest {
           "MAVEN_PACKAGES",
           "DAEMON_BINARIES",
           "DOCS",
-          "SBOMS");
+          "SBOMS",
+          "GO_MODULES");
 
   /** The three cache keys V1 deliberately stopped accepting. */
   private static final List<String> RETIRED_CACHE_TYPES =
-      List.of("NPM_PROXY", "MAVEN_PROXY", "OCI_MIRROR");
+      List.of("NPM_PROXY", "MAVEN_PROXY", "OCI_MIRROR", "GO_PROXY");
 
   @Test
   void theTypeCheckAcceptsEveryKeyTheLineageDeclares() throws SQLException {
@@ -478,6 +480,53 @@ class MigrationLineageTest {
                         + " 'v1:sha256:aa', current_timestamp)"));
     assertTrue(
         orphan.getMessage().toUpperCase(Locale.ROOT).contains("FK_CONTENT_HASH_REPOSITORY"),
+        orphan.getMessage());
+  }
+
+  @Test
+  void theGoTablesAreThereAndTheLedgerTakesGo() throws SQLException {
+    // V9 (qits-3108): the three tables the qits-registries-go entities map, each owned by a
+    // repository, and the content-hash ledger widened to the `go` ecosystem and to a module path.
+    insertRepository("go", "GO_MODULES");
+    String module = "qits.example.org/" + "m".repeat(600);
+    execute(
+        "insert into go_module_version (repository, module_path, version, created_at) values"
+            + " ('go', '" + module + "', 'v0.20261204.81632', current_timestamp)");
+    execute(
+        "insert into go_module_file (repository, module_path, version, kind, blob_id, size_bytes,"
+            + " created_at, go_mod_sha256) values ('go', '" + module + "', 'v0.20261204.81632',"
+            + " 'zip', '" + "a".repeat(64) + "', 1, current_timestamp, '" + "b".repeat(64) + "')");
+    execute(
+        "insert into go_proxy_document (repository, module_path, name, doc, fetched_at) values"
+            + " ('go', '" + module + "', 'list', '', current_timestamp)");
+    execute(
+        "insert into content_hash (repository, ecosystem, package_name, version, value, created_at)"
+            + " values ('go', 'go', '" + module + "', 'v0.20261204.81632', 'v1:sha256:"
+            + "a".repeat(64) + "', current_timestamp)");
+    assertEquals(1, count("select count(*) from content_hash where ecosystem = 'go'"));
+
+    SQLException wrongKind =
+        assertThrows(
+            SQLException.class,
+            () ->
+                execute(
+                    "insert into go_module_file (repository, module_path, version, kind, blob_id,"
+                        + " size_bytes, created_at) values ('go', 'qits.example.org/x', 'v1.0.0',"
+                        + " 'tar', 'aa', 1, current_timestamp)"));
+    assertTrue(
+        wrongKind.getMessage().toUpperCase(Locale.ROOT).contains("CK_GO_MODULE_FILE_KIND"),
+        wrongKind.getMessage());
+
+    SQLException orphan =
+        assertThrows(
+            SQLException.class,
+            () ->
+                execute(
+                    "insert into go_module_file (repository, module_path, version, kind, blob_id,"
+                        + " size_bytes, created_at) values ('no-such-repo', 'qits.example.org/x',"
+                        + " 'v1.0.0', 'mod', 'aa', 1, current_timestamp)"));
+    assertTrue(
+        orphan.getMessage().toUpperCase(Locale.ROOT).contains("FK_GO_MODULE_FILE_REPOSITORY"),
         orphan.getMessage());
   }
 

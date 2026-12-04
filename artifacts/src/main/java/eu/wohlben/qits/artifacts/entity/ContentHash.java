@@ -22,14 +22,14 @@ public class ContentHash extends PanacheEntityBase {
 
   @Id public String repository;
 
-  /** {@code maven} or {@code npm}. */
+  /** {@code maven}, {@code npm} or {@code go}. */
   @Id
   @Column(length = 8)
   public String ecosystem;
 
-  /** The maven {@code groupId:artifactId}, or the npm package's full name. */
+  /** The maven {@code groupId:artifactId}, the npm package's full name, or the Go module path. */
   @Id
-  @Column(name = "package_name", length = 512)
+  @Column(name = "package_name", length = 1024)
   public String packageName;
 
   @Id

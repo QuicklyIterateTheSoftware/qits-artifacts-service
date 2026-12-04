@@ -65,7 +65,7 @@ class PublishGuardTest {
    * only split left across the six wires, now that the rollout has closed them all: everything a
    * flipped/still-open constant used to say is said by {@code @EnumSource(Wire.class)}.
    */
-  private static final String PLAIN_REFUSALS = "NPM|MAVEN|DAEMON|DOCS|SBOM";
+  private static final String PLAIN_REFUSALS = "NPM|MAVEN|DAEMON|DOCS|SBOM|GO";
 
   @TestHTTPResource("/")
   URL root;
@@ -378,7 +378,8 @@ class PublishGuardTest {
             "/artifacts/maven/", PublishGuard.Anonymous.REFUSE,
             "/artifacts/daemons/", PublishGuard.Anonymous.REFUSE,
             "/artifacts/docs/", PublishGuard.Anonymous.REFUSE,
-            "/artifacts/sboms/", PublishGuard.Anonymous.REFUSE),
+            "/artifacts/sboms/", PublishGuard.Anonymous.REFUSE,
+            "/artifacts/go/", PublishGuard.Anonymous.REFUSE),
         PublishGuard.SURFACES.stream()
             .collect(
                 java.util.stream.Collectors.toMap(

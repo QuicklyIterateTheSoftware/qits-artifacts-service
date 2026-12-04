@@ -133,6 +133,9 @@ public class ProviderStates {
   public static final String NO_NPM_PACKAGE = "no npm package with the given name";
   public static final String AN_IMAGE = "an image pushed under a tag";
   public static final String NO_IMAGE = "no image with the given name";
+  // qits-3108: qits-maintenance's LatestResolver reads a Go module's @v/list (qits-3115).
+  public static final String A_GO_MODULE = "a go module published at a version";
+  public static final String NO_GO_MODULE = "no go module with the given path";
   // round 2: what the qits CLI, the bootstrap and qits-orchestrator asked for besides
   public static final String A_MAVEN_JAR = "a maven jar published at a version";
   public static final String NO_MAVEN_JAR = "no maven jar published at the version";
@@ -1156,6 +1159,8 @@ public class ProviderStates {
     states.put(NO_NPM_PACKAGE, this::noNpmPackage);
     states.put(AN_IMAGE, this::anImage);
     states.put(NO_IMAGE, this::noImage);
+    states.put(A_GO_MODULE, this::aGoModule);
+    states.put(NO_GO_MODULE, this::noGoModule);
     states.put(A_MAVEN_JAR, this::aMavenJar);
     states.put(NO_MAVEN_JAR, this::noMavenJar);
     states.put(AN_NPM_CONTENT_HASH, this::anNpmContentHash);
@@ -1966,7 +1971,8 @@ public class ProviderStates {
           ArtifactsRepositorySeeder.MAVEN,
           DAEMONS,
           DOCS,
-          ArtifactsRepositorySeeder.SBOMS);
+          ArtifactsRepositorySeeder.SBOMS,
+          ArtifactsRepositorySeeder.GO);
 
   /**
    * One artifact of every kind on the contract coordinates, each published the way its own state
@@ -2387,6 +2393,63 @@ public class ProviderStates {
             .body(manifest.getBytes(StandardCharsets.UTF_8))
             .put("/v2/" + name + "/manifests/" + IMAGE_TAG),
         "the manifest push");
+  }
+
+  /** The contract Go module: under the platform prefix, qits.<QITS_DOMAIN> (localhost in %test). */
+  static final String GO_MODULE = "qits.localhost/contract-module";
+
+  static final String GO_ABSENT_MODULE = "qits.localhost/contract-absent-module";
+
+  /** A calver release as Go spells it: 2100.101.10101 is v0.21000101.10101. */
+  static final String GO_VERSION = "v0.21000101.10101";
+
+  /** One Go module version published as the qits CLI publishes it: its .mod, then its .zip. */
+  private Setup aGoModule() {
+    byte[] goMod = ("module " + GO_MODULE + "\n\ngo 1.24\n").getBytes(StandardCharsets.UTF_8);
+    String prefix = GO_MODULE + "@" + GO_VERSION + "/";
+    Map<String, byte[]> entries = new java.util.LinkedHashMap<>();
+    entries.put(prefix + "go.mod", goMod);
+    entries.put(prefix + "contract.go", "package contract\n".getBytes(StandardCharsets.UTF_8));
+    byte[] zip = goZip(entries);
+    String base = "/artifacts/go/" + ArtifactsRepositorySeeder.GO + "/" + GO_MODULE + "/@v/" + GO_VERSION;
+    expect(
+        201,
+        given().urlEncodingEnabled(false).contentType("text/plain").body(goMod).put(base + ".mod"),
+        "the go.mod publish");
+    expect(
+        201,
+        given().urlEncodingEnabled(false).contentType("application/zip").body(zip).put(base + ".zip"),
+        "the module zip publish");
+    return new Setup(goParams(GO_MODULE), List.of());
+  }
+
+  /** The Go repository exists; nothing was published under the module path. */
+  private Setup noGoModule() {
+    return new Setup(goParams(GO_ABSENT_MODULE), List.of());
+  }
+
+  private static Map<String, String> goParams(String module) {
+    Map<String, String> params = new TreeMap<>();
+    params.put("module", module);
+    params.put("version", GO_VERSION);
+    return params;
+  }
+
+  /** A zip of exactly these entries, byte-stable: fixed order and time, as Go's own zips. */
+  private static byte[] goZip(Map<String, byte[]> entries) {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(out)) {
+      for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+        java.util.zip.ZipEntry zipEntry = new java.util.zip.ZipEntry(entry.getKey());
+        zipEntry.setTime(4_102_444_800_000L);
+        zip.putNextEntry(zipEntry);
+        zip.write(entry.getValue());
+        zip.closeEntry();
+      }
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
+    return out.toByteArray();
   }
 
   /** The images repository exists; no image of the name was ever pushed. */

@@ -33,6 +33,7 @@ import eu.wohlben.qits.blobstore.persistence.ArtifactRepositoryRepository;
 import eu.wohlben.qits.artifacts.persistence.DaemonBinaryRepository;
 import eu.wohlben.qits.artifacts.persistence.DocsFileRepository;
 import eu.wohlben.qits.artifacts.persistence.DocsSiteRepository;
+import eu.wohlben.qits.artifacts.persistence.GoModuleFileRepository;
 import eu.wohlben.qits.artifacts.persistence.MavenArtifactRepository;
 import eu.wohlben.qits.artifacts.persistence.NpmDistTagRepository;
 import eu.wohlben.qits.artifacts.persistence.NpmVersionRepository;
@@ -90,6 +91,7 @@ public class ArtifactExplorerService {
   @Inject NpmVersionRepository versions;
   @Inject NpmDistTagRepository distTags;
   @Inject MavenArtifactRepository mavenArtifacts;
+  @Inject GoModuleFileRepository goFiles;
   @Inject DaemonBinaryRepository daemonBinaries;
   @Inject DocsSiteRepository docsSites;
   @Inject DocsFileRepository docsFiles;
@@ -459,6 +461,7 @@ public class ArtifactExplorerService {
         taken.liveBytes(DaemonBinariesProfile.KEY),
         taken.liveBytes(DocsProfile.KEY),
         taken.liveBytes(SbomProfile.KEY),
+        taken.liveBytes(GoModulesProfile.KEY),
         taken.diskTotalBytes());
   }
 
@@ -577,6 +580,8 @@ public class ArtifactExplorerService {
       // own, so a seeded repository of a type these switches did not serve 400'd the whole
       // listing only in the PACKAGED process — every browser story timed out on an empty table.
       case SbomProfile.KEY -> sbomDocuments.countByRepository(repository.name);
+      // Stored files (.info, .mod, .zip) — the maven arm's meaning.
+      case GoModulesProfile.KEY -> goFiles.countByRepository(repository.name);
       default -> throw unservable(repository);
     };
   }
@@ -593,6 +598,7 @@ public class ArtifactExplorerService {
       case DocsProfile.KEY -> docsBytes(repository.name);
       case CiScreenshotsProfile.KEY, CiVideosProfile.KEY -> recordBytes(repository.name);
       case SbomProfile.KEY -> sbomBytes(repository.name);
+      case GoModulesProfile.KEY -> goBytes(repository.name);
       default -> throw unservable(repository);
     };
   }
@@ -601,6 +607,15 @@ public class ArtifactExplorerService {
   private long sbomBytes(String repository) {
     Map<String, Long> distinct = new TreeMap<>();
     for (Object[] blob : sbomDocuments.listDistinctBlobs(repository)) {
+      distinct.putIfAbsent((String) blob[0], (Long) blob[1]);
+    }
+    return OciManifestFootprints.sum(distinct);
+  }
+
+  /** Distinct content of a Go repository — the maven half verbatim, sized from the rows. */
+  private long goBytes(String repository) {
+    Map<String, Long> distinct = new TreeMap<>();
+    for (Object[] blob : goFiles.listDistinctBlobs(repository)) {
       distinct.putIfAbsent((String) blob[0], (Long) blob[1]);
     }
     return OciManifestFootprints.sum(distinct);

@@ -33,7 +33,7 @@
       "source": "supplied: qits-platform-maintenance",
       "url": "",
       "answered": true,
-      "outcome": "1 manifest references over 1 coordinates (1 maven, 0 npm, 0 docker, 0 daemon) — what repositories on main still build against",
+      "outcome": "1 manifest references over 1 coordinates (1 maven, 0 npm, 0 docker, 0 daemon, 0 go) — what repositories on main still build against",
       "readAt": "2026-01-01T00:00:00Z",
       "tookMillis": 0,
       "pinCount": 0,

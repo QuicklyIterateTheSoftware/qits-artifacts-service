@@ -1,5 +1,6 @@
 package eu.wohlben.qits.artifacts.control;
 
+import eu.wohlben.qits.artifacts.error.GoException;
 import eu.wohlben.qits.artifacts.error.MavenException;
 import eu.wohlben.qits.artifacts.error.NpmException;
 import eu.wohlben.qits.artifacts.persistence.ContentHashRepository;
@@ -61,6 +62,7 @@ public class JpaContentHashLedger implements ContentHashLedger {
     return switch (ecosystem) {
       case "maven" -> new MavenException(409, message);
       case "npm" -> new NpmException(409, message);
+      case "go" -> new GoException(409, message);
       default -> new IllegalArgumentException("no such ecosystem '" + ecosystem + "'");
     };
   }

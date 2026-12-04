@@ -69,6 +69,8 @@ import java.util.regex.Pattern;
  *     through a carrier, and a receipt has to be able to say which of the two saved a version
  * @param workspaceLaunchImages images qits-workspaces would launch today, spelled the same way
  * @param projectLaunchImages images qits-projects would launch today, on the same terms
+ * @param goDependencies Go module versions some repository's go.mod on main still requires, spelled
+ *     {@code module@version} as {@code GoModulesGcAdapter} spells its identities (qits-3108)
  * @param failures one sentence per pin source that could not answer; empty is a complete aggregate
  * @param sources how this aggregate was read — one entry per source, with its url, its outcome, how
  *     long it took and the keep-identities it produced. Carried on the aggregate rather than
@@ -86,6 +88,7 @@ public record GcPins(
     Set<String> daemonDependencies,
     Set<String> workspaceLaunchImages,
     Set<String> projectLaunchImages,
+    Set<String> goDependencies,
     List<String> failures,
     List<GcPinSource> sources) {
 
@@ -134,6 +137,7 @@ public record GcPins(
     daemonDependencies = Set.copyOf(daemonDependencies);
     workspaceLaunchImages = Set.copyOf(workspaceLaunchImages);
     projectLaunchImages = Set.copyOf(projectLaunchImages);
+    goDependencies = Set.copyOf(goDependencies);
     failures = List.copyOf(failures);
     sources = List.copyOf(sources);
   }
@@ -274,6 +278,40 @@ public record GcPins(
         List.of());
   }
 
+  /**
+   * Every keep-set but Go's, with provenance — the canonical shape before the Go ecosystem existed
+   * (qits-3108). Kept so the cases that predate it still say exactly what they meant: no Go module
+   * is pinned.
+   */
+  public GcPins(
+      Map<String, Set<String>> deployments,
+      String daemonName,
+      Set<String> daemonVersions,
+      Set<String> blobs,
+      Set<String> mavenDependencies,
+      Set<String> npmDependencies,
+      Set<String> manifestImages,
+      Set<String> daemonDependencies,
+      Set<String> workspaceLaunchImages,
+      Set<String> projectLaunchImages,
+      List<String> failures,
+      List<GcPinSource> sources) {
+    this(
+        deployments,
+        daemonName,
+        daemonVersions,
+        blobs,
+        mavenDependencies,
+        npmDependencies,
+        manifestImages,
+        daemonDependencies,
+        workspaceLaunchImages,
+        projectLaunchImages,
+        Set.of(),
+        failures,
+        sources);
+  }
+
   /** Nothing pinned and nothing broken — the shape a test states explicitly. */
   public static GcPins none() {
     return new GcPins(Map.of(), "", Set.of(), Set.of(), List.of());
@@ -352,6 +390,14 @@ public record GcPins(
    */
   public String pinsNpmCoordinate(String coordinate) {
     return npmDependencies.contains(coordinate) ? BY_MANIFEST : null;
+  }
+
+  /**
+   * {@link #BY_MANIFEST} when a repository's go.mod still requires this Go module version, else
+   * null. {@code module@version}, which is {@code GoModulesGcAdapter}'s identity verbatim.
+   */
+  public String pinsGoCoordinate(String coordinate) {
+    return goDependencies.contains(coordinate) ? BY_MANIFEST : null;
   }
 
   /**

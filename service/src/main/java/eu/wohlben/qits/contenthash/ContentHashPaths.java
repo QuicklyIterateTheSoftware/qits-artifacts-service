@@ -35,8 +35,8 @@ final class ContentHashPaths {
   /** The keyword {@code …/-/newest} resolves by version order. */
   static final String NEWEST = "newest";
 
-  /** The two ecosystems the ledger records — {@code ContentHashLedger}'s own vocabulary. */
-  private static final String ECOSYSTEM = "(?<ecosystem>maven|npm)";
+  /** The three ecosystems the ledger records — {@code ContentHashLedger}'s own vocabulary. */
+  private static final String ECOSYSTEM = "(?<ecosystem>maven|npm|go)";
 
   /** {@code SbomPaths.AT}, verbatim: {@code @} or {@code %40}. */
   private static final String AT = "(?:@|%40)";

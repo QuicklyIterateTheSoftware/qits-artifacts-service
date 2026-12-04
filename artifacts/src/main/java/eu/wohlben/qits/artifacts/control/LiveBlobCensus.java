@@ -6,6 +6,7 @@ import eu.wohlben.qits.blobstore.persistence.ArtifactRecordRepository;
 import eu.wohlben.qits.blobstore.persistence.ArtifactRepositoryRepository;
 import eu.wohlben.qits.artifacts.persistence.DaemonBinaryRepository;
 import eu.wohlben.qits.artifacts.persistence.DocsFileRepository;
+import eu.wohlben.qits.artifacts.persistence.GoModuleFileRepository;
 import eu.wohlben.qits.artifacts.persistence.MavenArtifactRepository;
 import eu.wohlben.qits.artifacts.persistence.NpmVersionRepository;
 import eu.wohlben.qits.artifacts.persistence.OciManifestRepository;
@@ -58,6 +59,7 @@ import java.util.Set;
  *       landed beside it — the daemon lesson replayed: published bundles read as orphans, and a
  *       docs GC release could never reach the unlink because the sweep skips row-less blobs.
  *   <li>{@code sboms} — {@code sbom_document.blob_id}, sized from the row.
+ *   <li>{@code go-modules} — {@code go_module_file.blob_id}, sized from the row.
  *   <li>{@code ci-screenshots} / {@code ci-videos} — {@code artifact_record.blob_id}, sized from the
  *       row, the one place a size sits beside an id.
  * </ul>
@@ -87,6 +89,7 @@ public class LiveBlobCensus {
   @Inject OciManifestRepository manifests;
   @Inject NpmVersionRepository versions;
   @Inject MavenArtifactRepository mavenArtifacts;
+  @Inject GoModuleFileRepository goFiles;
   @Inject DaemonBinaryRepository daemonBinaries;
   @Inject DocsFileRepository docsFiles;
   @Inject SbomDocumentRepository sbomDocuments;
@@ -216,6 +219,11 @@ public class LiveBlobCensus {
       }
       // The SBOM half, sized from the row for the same reason maven's and daemon's are.
       for (Object[] blob : sbomDocuments.listDistinctBlobs(repository.name)) {
+        blobs.putIfAbsent((String) blob[0], (Long) blob[1]);
+      }
+      // The Go half, sized from the row. Without it a published module reads as an orphan, and a
+      // version the Go GC collects could never free a byte (the docs lesson above).
+      for (Object[] blob : goFiles.listDistinctBlobs(repository.name)) {
         blobs.putIfAbsent((String) blob[0], (Long) blob[1]);
       }
       // The npm half: distinct tarballs, sized from disk because npm_version has no size column.
