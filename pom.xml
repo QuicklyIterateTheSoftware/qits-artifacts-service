@@ -130,7 +130,7 @@
              scope, EXACT, never a range; qits-maintenance bumps the pin when the consumer releases
              a changed pact. -->
         <qits.docs-service-pacts-qits-artifacts-service.version>2026.1010.143012</qits.docs-service-pacts-qits-artifacts-service.version>
-        <qits.ci-service-pacts-qits-artifacts-service.version>2026.1019.100328</qits.ci-service-pacts-qits-artifacts-service.version>
+        <qits.ci-service-pacts-qits-artifacts-service.version>2026.1205.42155</qits.ci-service-pacts-qits-artifacts-service.version>
         <qits.bootstrap-cli-pacts-qits-artifacts-service.version>2026.1023.225504</qits.bootstrap-cli-pacts-qits-artifacts-service.version>
         <qits.maintenance-service-pacts-qits-artifacts-service.version>2026.1204.145537</qits.maintenance-service-pacts-qits-artifacts-service.version>
         <qits.orchestrator-service-pacts-qits-artifacts-service.version>2026.1123.72319</qits.orchestrator-service-pacts-qits-artifacts-service.version>
@@ -145,7 +145,7 @@
         <qits.ci-golden-masters.version>2026.1119.60052</qits.ci-golden-masters.version>
         <qits.maintenance-golden-masters.version>2026.1204.145537</qits.maintenance-golden-masters.version>
         <qits.workspaces-golden-masters.version>2026.1126.230805</qits.workspaces-golden-masters.version>
-        <qits.projects-golden-masters.version>2026.1204.152550</qits.projects-golden-masters.version>
+        <qits.projects-golden-masters.version>2026.1204.221920</qits.projects-golden-masters.version>
         <qits.idp-golden-masters.version>2026.1202.215958</qits.idp-golden-masters.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <maven.compiler.release>25</maven.compiler.release>
