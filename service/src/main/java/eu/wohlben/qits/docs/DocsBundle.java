@@ -1,6 +1,7 @@
 package eu.wohlben.qits.docs;
 
 import eu.wohlben.qits.blobstore.control.BlobStore;
+import eu.wohlben.qits.blobstore.error.PayloadTooLargeException;
 import eu.wohlben.qits.artifacts.control.DocsMediaTypes;
 import eu.wohlben.qits.artifacts.control.DocsRegistryService.BundleFile;
 import eu.wohlben.qits.artifacts.error.DocsException;
@@ -97,7 +98,21 @@ final class DocsBundle {
         // file being allowed the whole cap. A bomb of a thousand just-under-the-cap files is the
         // case a per-file limit alone would miss.
         long remaining = maxTotalBytes - total;
-        BlobStore.StagedBlob blob = blobStore.stage(tar, remaining);
+        BlobStore.StagedBlob blob;
+        try {
+          blob = blobStore.stage(tar, remaining);
+        } catch (PayloadTooLargeException e) {
+          // BlobStore names the number it was given, which here is only what is left of the budget
+          // (qits-3246: "size cap of 26319 bytes"). Name the bundle cap instead.
+          throw new DocsException(
+              413,
+              "the bundle exceeds the docs bundle cap of "
+                  + maxTotalBytes
+                  + " bytes uncompressed (qits.artifacts.docs.max-bundle-size); it passed the cap at '"
+                  + path
+                  + "', file "
+                  + seen.size());
+        }
         blobStore.promote(blob);
         total += blob.size();
 

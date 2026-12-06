@@ -761,7 +761,7 @@ rows rather than a pointer something has to keep correct.
 their own SHA-256 at a path it computes; the entry's *name* survives only as a database string, so
 there is no `resolve(entry.getName())` anywhere in this service. Traversing and absolute names are
 refused anyway, as defence in depth. What is left is size, and a compressed archive makes that cheap
-to send — so the cap (`qits.artifacts.docs.max-bundle-size`, default 256M) is checked against the
+to send — so the cap (`qits.artifacts.docs.max-bundle-size`, default 1G) is checked against the
 **uncompressed** running total and the file count, not against `Content-Length`, which measures the
 wrong number entirely.
 
