@@ -13,7 +13,7 @@
           "qits-trigger": {
             "app": "qits-artifacts-service",
             "kind": "schedule",
-            "schedule": "CatchupSweeper.catchUp(artifacts-software-released)"
+            "schedule": "CatchupSweeper.catchUp(artifacts-release-origins)"
           },
           "qits-via": {
             "artifact": "eu.wohlben.qits:qits-eventstream",
@@ -22,8 +22,8 @@
           }
         }
       },
-      "description": "CatchupSweeper.catchUp(artifacts-software-released): listEvents (one name)",
-      "key": "2ca87688",
+      "description": "CatchupSweeper.catchUp(artifacts-release-origins): listEvents (one name)",
+      "key": "a9f17dd4",
       "pending": false,
       "providerStates": [
         {

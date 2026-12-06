@@ -51,8 +51,14 @@ public class SoftwareReleaseOriginListener implements QitsDurableEventListener {
   /**
    * This consumer's storage key, in {@code consumed_event} and {@code consumer_watermark}. <b>Never
    * change it</b>: a new value is a brand-new consumer, which replays the whole log again.
+   *
+   * <p>It was changed once, on purpose, for exactly that replay: the first live release, {@code
+   * artifacts-software-released}, ran without {@link EventWireReflection}, read every payload as
+   * unreadable and walked its watermark to the head of the log having recorded nothing. A fresh id
+   * initializes at the epoch ({@link #replayFromEpoch()}) and records the history the first one
+   * skipped; the old id's single watermark row is inert, since unselected events leave no claims.
    */
-  static final String CONSUMER_ID = "artifacts-software-released";
+  static final String CONSUMER_ID = "artifacts-release-origins";
 
   /**
    * The fields this consumer reads. Unknown fields are ignored by the library's mapper, which is
