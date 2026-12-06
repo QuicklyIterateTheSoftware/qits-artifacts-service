@@ -84,15 +84,15 @@ public class DocsRoutes {
   /**
    * The cap on an unpacked bundle, and on any single file in one.
    *
-   * <p>The measured Storybook bundle is 9.7 MB across 53 files, so 256M is not a snug fit and is not
-   * meant to be: docs sites grow with screenshots and embedded media, and a cap that has to be
-   * raised in a deployment the day a release lands is a cap that will be raised in a hurry. Matching
-   * the daemon default keeps one number in a deployment's head rather than two.
+   * <p>The largest bundle is the landing app's {@code @routes} freezes: 3,692 HTML pages at 262 MB
+   * on 2026-12-05, and it grows with every frozen route. It outgrew the old 256M default in
+   * qits-3246, so the default is 1G. The cost of a large bundle is mostly not storage: its files
+   * are content-addressed blobs, so a new version stores only the pages that changed.
    *
    * <p>It is a config knob and not a constant for the reason every sibling's is — it has to move
    * with a deployment's disk budget rather than express a property of the format.
    */
-  @ConfigProperty(name = "qits.artifacts.docs.max-bundle-size", defaultValue = "256M")
+  @ConfigProperty(name = "qits.artifacts.docs.max-bundle-size", defaultValue = "1G")
   MemorySize maxBundleSize;
 
   void init(@Observes Router router) {
