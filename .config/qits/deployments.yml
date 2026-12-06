@@ -48,7 +48,13 @@ navigation-entries: services.details.Artifacts:6, daemons.details.Artifacts:6, l
 # `qits` oidc client in application.properties reads. It is the bearer every GC pin read carries
 # now that the five pin sources are dialled at their edge hosts, where the edge refuses an anonymous
 # request (qits-1410, feature qits-1406; the qits-docs pattern of qits-1419).
-resources: postgresql:db, idp:client
+#
+# postgresql:eventstream:qits_artifacts_eventstream IS THE QITS-EVENTSTREAM JAR'S OWN STORE (qits-2990):
+# its consumed_event and consumer_watermark ledger for bus/SoftwareReleaseOriginListener, injected as
+# QITS_RESOURCE_EVENTSTREAM_URL / _USERNAME / _PASSWORD, which the jar reads with no defaults. The
+# resource NAME must be `eventstream` — the variable names follow it — and the database is spelled
+# out, because the derived default would be qits_artifacts, the application's own.
+resources: postgresql:db, postgresql:eventstream:qits_artifacts_eventstream, idp:client
 
 # The convention would derive the health path from the repository name, but the route path
 # deliberately did not move with the rename — the service still serves /artifacts. Without this line

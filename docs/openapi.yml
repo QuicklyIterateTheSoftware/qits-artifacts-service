@@ -878,6 +878,46 @@ paths:
       security:
       - SecurityScheme:
         - qits:system
+  /artifacts/api/release-origins:
+    get:
+      operationId: listReleaseOrigins
+      parameters:
+      - description: "Registry-unqualified, as the release named it: qits/qits-ci,\
+          \ eu.wohlben.qits:qits-eventstream, @qits/ui-components"
+        name: packageName
+        in: query
+        schema:
+          type: string
+      - description: "As qits-ci names it: maven, npm, docker, docs, go... (any case)"
+        name: packageType
+        in: query
+        schema:
+          type: string
+      - description: One version; absent lists every recorded version
+        name: version
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListReleaseOriginsResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: List
+      tags:
+      - Release Origin Controller
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:agent
+        - qits:system
+        - qits:ci-run
   /artifacts/api/repositories:
     get:
       operationId: listRepositories
@@ -2062,6 +2102,13 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PackageVersionSummary"
+    ListReleaseOriginsResponse:
+      type: object
+      properties:
+        origins:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReleaseOriginSummary"
     ListRepositoriesResponse:
       type: object
       properties:
@@ -2140,6 +2187,21 @@ components:
           type: array
           items:
             type: string
+    ReleaseOriginSummary:
+      type: object
+      properties:
+        packageType:
+          type: string
+        packageName:
+          type: string
+        version:
+          type: string
+        releaseRequestQualifiedId:
+          type: string
+        repositoryName:
+          type: string
+        recordedAt:
+          $ref: "#/components/schemas/Instant"
     RepositorySummary:
       type: object
       properties:
@@ -2207,4 +2269,4 @@ components:
       description: Authentication
 info:
   title: qits-artifacts API
-  version: 2026.1204.114717
+  version: 2026.1206.83850

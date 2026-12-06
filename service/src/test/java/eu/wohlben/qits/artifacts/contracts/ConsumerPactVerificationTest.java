@@ -431,4 +431,9 @@ class ConsumerPactVerificationTest {
   Map<String, String> aDocsSitePublishedByTwoReleases() {
     return states.params(ProviderStates.A_DOCS_SITE_PUBLISHED_BY_TWO_RELEASES);
   }
+
+  @State(ProviderStates.A_RELEASE_ORIGIN)
+  Map<String, String> aReleaseOrigin() {
+    return states.params(ProviderStates.A_RELEASE_ORIGIN);
+  }
 }

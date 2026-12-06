@@ -87,6 +87,18 @@ public class TokenValidationBootstrapIT {
       overrides.put("QITS_RESOURCE_DB_USERNAME", EmbeddedPg.USER);
       overrides.put("QITS_RESOURCE_DB_PASSWORD", EmbeddedPg.PASSWORD);
       overrides.put("quarkus.flyway.artifacts.clean-at-start", "true");
+      // The qits-eventstream jar's datasource (qits-2990): a launched process runs in NORMAL mode,
+      // where the %test darkening does not reach and the shipped QITS_RESOURCE_EVENTSTREAM_* triple
+      // has no defaults, so without these it dies at Flyway. Its own database, beside this IT's.
+      overrides.put("QITS_RESOURCE_EVENTSTREAM_URL", EmbeddedPg.url("artifacts_userflows_it_eventstream"));
+      overrides.put("QITS_RESOURCE_EVENTSTREAM_USERNAME", EmbeddedPg.USER);
+      overrides.put("QITS_RESOURCE_EVENTSTREAM_PASSWORD", EmbeddedPg.PASSWORD);
+      overrides.put("quarkus.flyway.eventstream.clean-at-start", "true");
+      // ...and the bus itself stays dark: there is no qits-events here, and enabled the subscriber
+      // would redial a stream nobody serves for the whole suite. The url is a closed port, since
+      // the shipped one expands a QITS_DOMAIN this process is not given. Both are runtime keys.
+      overrides.put("qits.eventstream.enabled", "false");
+      overrides.put("qits.events.url", "http://localhost:1");
       // The rollout gate, exactly as a deployment flips it: the shipped
       // quarkus.oidc.tenant-enabled=${qits.auth.machine.required:false} expression is what turns
       // the tenant on, so the gate-follows-tenant coupling is itself under test.

@@ -527,6 +527,38 @@
       ]
     },
     {
+      "entity" : "eu.wohlben.qits.artifacts.entity.ReleaseOrigin",
+      "table" : "release_origin",
+      "marking" : "domain",
+      "reason" : null,
+      "projectionOf" : null,
+      "knownGap" : null,
+      "dtos" : [
+        {
+          "type" : "eu.wohlben.qits.artifacts.api.ReleaseOriginController$ListReleaseOriginsResponse",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.dto.ReleaseOriginSummary",
+          "site" : "ListReleaseOriginsResponse.<init>(List)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.dto.ReleaseOriginSummary",
+          "kind" : "mapper",
+          "via" : null,
+          "site" : "ReleaseOriginService.summary(ReleaseOrigin)"
+        }
+      ],
+      "operations" : [
+        {
+          "operationId" : "listReleaseOrigins",
+          "method" : "GET",
+          "path" : "/release-origins",
+          "dto" : "eu.wohlben.qits.artifacts.api.ReleaseOriginController$ListReleaseOriginsResponse",
+          "kind" : "returns",
+          "cardinality" : "collection"
+        }
+      ]
+    },
+    {
       "entity" : "eu.wohlben.qits.artifacts.entity.SbomDocument",
       "table" : "sbom_document",
       "marking" : "domain",

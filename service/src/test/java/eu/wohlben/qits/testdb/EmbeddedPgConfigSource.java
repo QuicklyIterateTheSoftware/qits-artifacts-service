@@ -29,11 +29,22 @@ public class EmbeddedPgConfigSource implements ConfigSource {
 
   private static final String PREFIX = "quarkus.datasource.artifacts.";
 
+  /**
+   * The qits-eventstream jar's store (qits-2990). Named for this module, and deliberately NOT
+   * {@code eventstream_test} — that is the library's own suite's database.
+   */
+  private static final String EVENTSTREAM_DATABASE = "eventstream_artifacts_svc_test";
+
+  private static final String EVENTSTREAM_PREFIX = "quarkus.datasource.eventstream.";
+
   private final Map<String, String> values =
       Map.of(
           PREFIX + "jdbc.url", EmbeddedPg.url(DATABASE),
           PREFIX + "username", EmbeddedPg.USER,
-          PREFIX + "password", EmbeddedPg.PASSWORD);
+          PREFIX + "password", EmbeddedPg.PASSWORD,
+          EVENTSTREAM_PREFIX + "jdbc.url", EmbeddedPg.url(EVENTSTREAM_DATABASE),
+          EVENTSTREAM_PREFIX + "username", EmbeddedPg.USER,
+          EVENTSTREAM_PREFIX + "password", EmbeddedPg.PASSWORD);
 
   @Override
   public int getOrdinal() {

@@ -7,7 +7,10 @@ artifacts:
 #
 # The pacts: this service's consumer pacts (contracts/consumer/ConsumerContract), flat in `pacts/`
 # as `qits-artifacts-service_<provider-repository>.json` — the five GC pin sources and qits-idp (the
-# docker-login token relay and quarkus-oidc's JWKS read). qits-ci packs each into
+# docker-login token relay and quarkus-oidc's JWKS read) — plus qits-events-service, whose pact is
+# `qits-artifacts-service_qits-eventstream-javalib_qits-events-service.json`: the catch-up reads
+# qits-eventstream makes for the durable SoftwareRelease listener (EventstreamPactTest, from the
+# library's kit, qits-2990). qits-ci packs each into
 # eu.wohlben.qits:qits-artifacts-service-pacts-<provider-repository> and publishes it only when it
 # changed. A provider is listed here only with its file: the platform refuses to pack one without.
 contracts:
@@ -26,6 +29,7 @@ contracts:
     qits-workspaces-service: { packages: [maven] }
     qits-projects-service: { packages: [maven] }
     qits-idp-service: { packages: [maven] }
+    qits-events-service: { packages: [maven] }
 userflows: qits-artifacts
 
 # THE VERIFY HERE RUNS THE USER STORIES, which drive the real npm, mvn, skopeo, curl and tar. So the

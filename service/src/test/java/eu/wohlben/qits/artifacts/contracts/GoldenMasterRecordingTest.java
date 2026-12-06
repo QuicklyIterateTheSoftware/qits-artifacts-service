@@ -790,6 +790,14 @@ class GoldenMasterRecordingTest {
                   op(ProviderStates.A_SCOPED_NPM_PACKAGE_WITH_AN_SBOM, "getSbom", "GET", SBOM, 200)
                       .headers("Content-Type", "Docker-Content-Digest", "ETag")
                       .build()),
+              // --- the release origins (qits-2990): which release request made each recorded
+              // version of one package
+              List.of(
+                  op(ProviderStates.A_RELEASE_ORIGIN, "listReleaseOrigins", "GET",
+                          "/artifacts/api/release-origins", 200)
+                      .query("packageType", ProviderStates.ORIGIN_TYPE)
+                      .query("packageName", ProviderStates.ORIGIN_PACKAGE)
+                      .build()),
               // --- the docs site page (qits-2328): one site's versions, over the two explorer
               // states and over a site two releases published, one of them read and one never
               docsSitePage(ProviderStates.A_STORE_HOLDING_EVERY_KIND),

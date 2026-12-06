@@ -109,6 +109,18 @@ public class PackagedProcessIT {
       overrides.put("quarkus.datasource.artifacts.username", EmbeddedPg.USER);
       overrides.put("quarkus.datasource.artifacts.password", EmbeddedPg.PASSWORD);
       overrides.put("quarkus.flyway.artifacts.clean-at-start", "true");
+      // The qits-eventstream jar's datasource (qits-2990): a launched process runs in NORMAL mode,
+      // where the %test darkening does not reach and the shipped QITS_RESOURCE_EVENTSTREAM_* triple
+      // has no defaults, so without these it dies at Flyway. Its own database, beside this IT's.
+      overrides.put("quarkus.datasource.eventstream.jdbc.url", EmbeddedPg.url("artifacts_it_eventstream"));
+      overrides.put("quarkus.datasource.eventstream.username", EmbeddedPg.USER);
+      overrides.put("quarkus.datasource.eventstream.password", EmbeddedPg.PASSWORD);
+      overrides.put("quarkus.flyway.eventstream.clean-at-start", "true");
+      // ...and the bus itself stays dark: there is no qits-events here, and enabled the subscriber
+      // would redial a stream nobody serves for the whole suite. The url is a closed port, since
+      // the shipped one expands a QITS_DOMAIN this process is not given. Both are runtime keys.
+      overrides.put("qits.eventstream.enabled", "false");
+      overrides.put("qits.events.url", "http://localhost:1");
       // The packaged process runs the PROD profile, where the machine-token gate now ships ON (the
       // live value, qits-765). This profile's wire cases and stories are the gate-off posture —
       // tokenless on qits-net, no issuer to reach — so it is stated here rather than inherited.

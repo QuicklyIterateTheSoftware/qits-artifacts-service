@@ -3,6 +3,7 @@ package eu.wohlben.qits.artifacts.contracts;
 import static io.restassured.RestAssured.given;
 
 import eu.wohlben.qits.artifacts.control.ArtifactsRepositorySeeder;
+import eu.wohlben.qits.artifacts.control.ReleaseOriginService;
 import eu.wohlben.qits.artifacts.entity.DaemonBinary;
 import eu.wohlben.qits.artifacts.entity.DocsSite;
 import eu.wohlben.qits.artifacts.entity.SbomDocument;
@@ -170,6 +171,18 @@ public class ProviderStates {
   // older one read since and the newer one never.
   public static final String A_DOCS_SITE_PUBLISHED_BY_TWO_RELEASES =
       "a docs site published by two releases";
+  // qits-2990: the release-origin door — one docker package two releases recorded, the newer from a
+  // release request, the older from a release that named only its repository.
+  public static final String A_RELEASE_ORIGIN = "a release origin recorded for a version";
+
+  /** The release-origin state's package, its two versions and where they came from. */
+  static final String ORIGIN_TYPE = "docker";
+
+  static final String ORIGIN_PACKAGE = "qits/qits-contract-origin";
+  static final String ORIGIN_VERSION = "2026.1206.120000";
+  static final String ORIGIN_OLDER_VERSION = "2026.1205.120000";
+  static final String ORIGIN_REPOSITORY = "qits-contract-origin-service";
+  static final String ORIGIN_REQUEST = "qits-contract-origin-service-rr-12";
 
   /** The daemon repository every deployment carries, and the one consumers name. */
   static final String DAEMONS = ArtifactsRepositorySeeder.DAEMONS;
@@ -1114,6 +1127,7 @@ public class ProviderStates {
   @Inject DocsSiteRepository docsSites;
   @Inject SbomDocumentRepository sboms;
   @Inject BlobStore blobStore;
+  @Inject ReleaseOriginService releaseOrigins;
 
   private final Map<String, Supplier<Setup>> states = new LinkedHashMap<>();
 
@@ -1177,6 +1191,7 @@ public class ProviderStates {
     states.put(A_MAVEN_PACKAGE_WITH_AN_SBOM, this::aMavenPackageWithAnSbom);
     states.put(A_SCOPED_NPM_PACKAGE_WITH_AN_SBOM, this::aScopedNpmPackageWithAnSbom);
     states.put(A_DOCS_SITE_PUBLISHED_BY_TWO_RELEASES, this::aDocsSitePublishedByTwoReleases);
+    states.put(A_RELEASE_ORIGIN, this::aReleaseOrigin);
   }
 
   /** Every state name this provider answers for. */
@@ -1255,6 +1270,10 @@ public class ProviderStates {
                   .forEach(docsSites::delete);
               // The registries' tables live in the same persistence unit as the daemon rows.
               var entityManager = daemonBinaries.getEntityManager();
+              entityManager
+                  .createNativeQuery("delete from release_origin where package_name = ?1")
+                  .setParameter(1, ORIGIN_PACKAGE)
+                  .executeUpdate();
               String group = MAVEN_GROUP.replace('.', '/') + "/";
               entityManager
                   .createNativeQuery(
@@ -2122,6 +2141,27 @@ public class ProviderStates {
    * #DOCS_FEATURE_VERSION} carrying the branch besides, and never read. The docs site page lists
    * both, newest first: a read and an unread version, a version with a branch and one without.
    */
+  /**
+   * Two releases of one docker package recorded as the durable SoftwareRelease listener records
+   * them (qits-2990): the older from a release that named only its repository, the newer from a
+   * release request. Recorded in that order, so the newer is listed first.
+   */
+  private Setup aReleaseOrigin() {
+    releaseOrigins.record(ORIGIN_TYPE, ORIGIN_PACKAGE, ORIGIN_OLDER_VERSION, null, ORIGIN_REPOSITORY);
+    try {
+      Thread.sleep(5);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+    releaseOrigins.record(
+        ORIGIN_TYPE, ORIGIN_PACKAGE, ORIGIN_VERSION, ORIGIN_REQUEST, ORIGIN_REPOSITORY);
+    Map<String, String> params = new TreeMap<>();
+    params.put("packageType", ORIGIN_TYPE);
+    params.put("packageName", ORIGIN_PACKAGE);
+    params.put("version", ORIGIN_VERSION);
+    return new Setup(params, List.of());
+  }
+
   private Setup aDocsSitePublishedByTwoReleases() {
     publishDocs(
         DOCS_SITE,

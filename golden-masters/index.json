@@ -1565,6 +1565,37 @@
       ]
     },
     {
+      "name": "a release origin recorded for a version",
+      "slug": "a-release-origin-recorded-for-a-version",
+      "params": {
+        "packageName": "qits/qits-contract-origin",
+        "packageType": "docker",
+        "version": "2026.1206.120000"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "listReleaseOrigins",
+          "method": "GET",
+          "path": "/artifacts/api/release-origins",
+          "query": {
+            "packageName": "qits/qits-contract-origin",
+            "packageType": "docker"
+          },
+          "status": 200,
+          "file": "a-release-origin-recorded-for-a-version/listReleaseOrigins.json",
+          "frozen": {
+            "ids": [],
+            "instants": [
+              "$.origins[*].recordedAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
       "name": "a repository with no changelog",
       "slug": "a-repository-with-no-changelog",
       "params": {

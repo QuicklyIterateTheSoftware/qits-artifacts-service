@@ -87,6 +87,13 @@
             <artifactId>qits-registries-go</artifactId>
         </dependency>
         <dependency>
+            <!-- The event bus client (qits-2990): bus/SoftwareReleaseOriginListener consumes
+                 qits-ci's SoftwareRelease durably. Its `eventstream` datasource is the resource
+                 .config/qits/deployments.yml declares; its bearer is the `qits` oidc client below. -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>qits-eventstream</artifactId>
+        </dependency>
+        <dependency>
             <!-- The platform's shared auth jar, resolved from the platform Maven repository:
                  forward-auth for user traffic — the ForwardAuthMechanism
                  pair this module used to carry its own copy of — plus MachineAuth, the claim checks
@@ -240,6 +247,13 @@
             <!-- The consumer pacts this service makes (contracts/consumer, qits-1149). -->
             <groupId>au.com.dius.pact.consumer</groupId>
             <artifactId>junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- EventstreamPactTest: what qits-eventstream asks qits-events on this service's
+                 behalf (the durable listener's catch-up reads). -->
+            <groupId>${project.groupId}</groupId>
+            <artifactId>qits-eventstream-contracts</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
