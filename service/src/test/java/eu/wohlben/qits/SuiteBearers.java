@@ -93,6 +93,19 @@ public class SuiteBearers implements HttpAuthenticationMechanism {
     return bearer(CI_RUN, "qits:ci-run");
   }
 
+  /**
+   * Whether a request is to a door only a CI run may call: the blob upload, {@code POST …/blobs}
+   * (qits-3013, qits-3421). A new CI-only door is added here once, so the recording and the pact
+   * verification agree on who calls it. Any query string is ignored.
+   */
+  public static boolean ciRunOnly(String method, String path) {
+    if (!"POST".equalsIgnoreCase(method) || path == null) {
+      return false;
+    }
+    int query = path.indexOf('?');
+    return (query < 0 ? path : path.substring(0, query)).endsWith("/blobs");
+  }
+
   @Override
   public Uni<SecurityIdentity> authenticate(
       RoutingContext context, IdentityProviderManager identityProviderManager) {

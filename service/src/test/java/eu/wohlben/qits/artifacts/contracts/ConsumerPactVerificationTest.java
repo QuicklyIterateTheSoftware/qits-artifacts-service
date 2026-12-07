@@ -50,7 +50,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * interaction for real, and a bump that does not fix it goes red here, which is the point.
  *
  * <p>Each interaction runs against this {@code @QuarkusTest} application over real HTTP, as the
- * {@code %test} synthetic user — exactly as {@link GoldenMasterRecordingTest}'s calls run. Every
+ * {@code %test} synthetic user — exactly as {@link GoldenMasterRecordingTest}'s calls run, a blob
+ * upload being a CI run's alone ({@link SuiteBearers#ciRunOnly}, qits-3421). Every
  * {@code @State} method delegates to {@link ProviderStates}; {@link #target} fails an unknown state,
  * and an interaction without {@code comments.references.qits-call} or {@code qits-trigger}.
  */
@@ -160,8 +161,13 @@ class ConsumerPactVerificationTest {
           // An interaction without a bearer names no caller of its own, so the suite names the one
           // the consumer is (epic qits-543, qits-1358) rather than leaning on a forward-auth dev
           // user: a platform service sends its own qits:system bearer, anything else — the CLI,
-          // the bootstrap — a signed-in operator's. The open wires never ask for either.
-          http.setHeader("Authorization", callerOf(consumer));
+          // the bootstrap — a signed-in operator's. The open wires never ask for either. The one
+          // exception is a blob upload, which is a CI run's alone (qits-3421), whoever the consumer.
+          http.setHeader(
+              "Authorization",
+              SuiteBearers.ciRunOnly(http.getMethod(), http.getPath())
+                  ? SuiteBearers.ciRun()
+                  : callerOf(consumer));
         }
       }
       return super.executeInteraction(client, request);
