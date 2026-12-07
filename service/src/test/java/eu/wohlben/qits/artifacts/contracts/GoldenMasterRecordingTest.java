@@ -57,6 +57,9 @@ import org.junit.jupiter.api.Test;
  *   <li>{@code contentType} and {@code body} — the request body of a write that takes one: a JSON
  *       value for a JSON media type, a string for any other text. A binary body (a docs bundle) is
  *       {@code bodyBase64} instead. A write that takes no body records none.
+ *   <li>{@code headers} — the request headers a call sends beyond its body's content type, by name;
+ *       a value may name a state param as {@code {param}} (qits-3013: the blob upload's {@code
+ *       X-Artifacts-Meta-*} metadata). A call that sends none records none.
  *   <li>{@code file} — when the answer is a JSON document ({@code <operationId>.json}), or a text
  *       document recorded verbatim ({@code <operationId>.<extension>}, {@link Op#textAnswer}: a
  *       docs bundle's screenshot freeze, qits-2041). A HEAD, a 404 (plain text) and any other docs
@@ -134,6 +137,7 @@ class GoldenMasterRecordingTest {
       JsonNode jsonBody,
       String textBody,
       byte[] binaryBody,
+      Map<String, String> requestHeaders,
       int status,
       boolean recordsAnswer,
       String answerExtension,
@@ -171,6 +175,7 @@ class GoldenMasterRecordingTest {
     private JsonNode jsonBody;
     private String textBody;
     private byte[] binaryBody;
+    private final Map<String, String> requestHeaders = new LinkedHashMap<>();
     private boolean recordsAnswer;
     private String answerExtension;
     private final List<String> headers = new ArrayList<>();
@@ -219,6 +224,15 @@ class GoldenMasterRecordingTest {
     Op binary(String mediaType, byte[] body) {
       contentType = mediaType;
       binaryBody = body;
+      return this;
+    }
+
+    /**
+     * A request header the call sends, recorded in the index's {@code headers}; {@code {param}} in
+     * the value is the state's param, expanded on the wire and kept as the template in the index.
+     */
+    Op header(String name, String value) {
+      requestHeaders.put(name, value);
       return this;
     }
 
@@ -318,6 +332,7 @@ class GoldenMasterRecordingTest {
           jsonBody,
           textBody,
           binaryBody,
+          Map.copyOf(requestHeaders),
           status,
           recordsAnswer,
           answerExtension,
@@ -370,6 +385,8 @@ class GoldenMasterRecordingTest {
   private static final String GO_VERSION_LIST = "/artifacts/go/go/{module}/@v/list";
   private static final String GO_MOD = "/artifacts/go/go/{module}/@v/{version}.mod";
   private static final String GO_ZIP = "/artifacts/go/go/{module}/@v/{version}.zip";
+  private static final String BLOBS = "/artifacts/api/repositories/{repository}/blobs";
+  private static final String BLOB = BLOBS + "/{id}";
 
   /** The headers a stored binary answers with, which the CLI and the bootstrap read. */
   private static final String[] DIGEST_HEADERS = {
@@ -811,6 +828,26 @@ class GoldenMasterRecordingTest {
                       .query("packageType", ProviderStates.ORIGIN_TYPE)
                       .query("packageName", ProviderStates.ORIGIN_PACKAGE)
                       .build()),
+              // --- the blob doors over ci-baselines (qits-3013): the qits CLI's `artifacts
+              // baselines push` asks HEAD before it uploads, `pull` downloads by digest. The upload
+              // answers {id, existing}; `existing` depends on whether any earlier call in the run
+              // stored the same bytes, and the CLI reads only `id`, so it is dropped.
+              List.of(
+                  op(ProviderStates.NO_BASELINE, "headBlob", "HEAD", BLOB, 404).build(),
+                  op(ProviderStates.NO_BASELINE, "getBlob", "GET", BLOB, 404).build(),
+                  op(ProviderStates.NO_BASELINE, "uploadBlob", "POST", BLOBS, 201)
+                      .binary("image/png", ProviderStates.BASELINE_UPLOAD_PNG)
+                      .header("X-Artifacts-Meta-git.repository.name", "{repositoryName}")
+                      .header("X-Artifacts-Meta-qits.path", "{path}")
+                      .drop("existing")
+                      .build(),
+                  op(ProviderStates.A_BASELINE, "headBlob", "HEAD", BLOB, 200)
+                      .headers("Content-Length", "Content-Type")
+                      .build(),
+                  op(ProviderStates.A_BASELINE, "getBlob", "GET", BLOB, 200)
+                      .raw()
+                      .headers("Content-Length", "Content-Type")
+                      .build()),
               // --- the docs site page (qits-2328): one site's versions, over the two explorer
               // states and over a site two releases published, one of them read and one never
               docsSitePage(ProviderStates.A_STORE_HOLDING_EVERY_KIND),
@@ -1055,6 +1092,10 @@ class GoldenMasterRecordingTest {
               "bodyBase64", Base64.getEncoder().encodeToString(interaction.binaryBody()));
         }
       }
+      if (!interaction.requestHeaders().isEmpty()) {
+        ObjectNode headers = operation.putObject("headers");
+        new TreeMap<>(interaction.requestHeaders()).forEach(headers::put);
+      }
       operation.put("status", interaction.status());
       if (interaction.recordsAnswer()) {
         operation.put("file", file);
@@ -1231,13 +1272,19 @@ class GoldenMasterRecordingTest {
       // A recorded call names no caller of its own, so the suite names one rather than leaning on a
       // forward-auth dev user (epic qits-543, qits-1358): a sweep and a purge are the platform's
       // (qits:system), every read a signed-in operator's. The header is sent, not recorded, so the
-      // golden master stays the consumer's shape; the open wires never ask for an identity.
+      // golden master stays the consumer's shape; the open wires never ask for an identity. A
+      // blob upload is a CI run's alone (qits-3013), so it is sent as one.
       request =
           request.header(
               "Authorization",
               interaction.path().endsWith("/sweep") || interaction.path().endsWith("/purge")
                   ? SuiteBearers.platform()
-                  : SuiteBearers.operator());
+                  : "POST".equals(interaction.method()) && interaction.path().endsWith("/blobs")
+                      ? SuiteBearers.ciRun()
+                      : SuiteBearers.operator());
+    }
+    for (Map.Entry<String, String> header : interaction.requestHeaders().entrySet()) {
+      request = request.header(header.getKey(), expandValue(header.getValue(), params));
     }
     Response response =
         request.when().request(interaction.method(), expand(interaction.path(), params));
@@ -1494,6 +1541,22 @@ class GoldenMasterRecordingTest {
             "Path " + template + " names {" + m.group(1) + "}, which the state does not return");
       }
       m.appendReplacement(out, Matcher.quoteReplacement(pathEncoded(value)));
+    }
+    m.appendTail(out);
+    return out.toString();
+  }
+
+  /** A recorded header value with its {@code {param}}s replaced by the state's values, verbatim. */
+  private static String expandValue(String template, Map<String, String> params) {
+    Matcher m = TEMPLATE_PARAM.matcher(template);
+    StringBuilder out = new StringBuilder();
+    while (m.find()) {
+      String value = params.get(m.group(1));
+      if (value == null) {
+        throw new IllegalStateException(
+            "Header " + template + " names {" + m.group(1) + "}, which the state does not return");
+      }
+      m.appendReplacement(out, Matcher.quoteReplacement(value));
     }
     m.appendTail(out);
     return out.toString();

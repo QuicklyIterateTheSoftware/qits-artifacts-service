@@ -942,6 +942,46 @@ paths:
         - qits:system
         - qits:ci-run
   /artifacts/api/repositories/{repo}/blobs:
+    post:
+      summary: Stores one file under its content id (sha256) with a metadata record.
+      description: "The body is the file's bytes, typed by Content-Type and sniffed\
+        \ against the repository type's media types; the metadata rides X-Artifacts-Meta-<key>\
+        \ headers. Answers 201 {id, existing}: id is the sha256 hex, existing whether\
+        \ those bytes were already stored. 413 past the type's size cap."
+      operationId: uploadBlob
+      parameters:
+      - name: repo
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          '*/*':
+            schema:
+              format: binary
+              type: string
+        required: true
+      responses:
+        "201":
+          description: "Stored: {id, existing}."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadResult"
+        "400":
+          description: A media type or a required metadata key the type refuses.
+        "413":
+          description: Past the repository type's size cap.
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      tags:
+      - Blob Controller
+      security:
+      - SecurityScheme:
+        - qits:ci-run
     get:
       operationId: listArtifactRecords
       parameters:
@@ -990,6 +1030,79 @@ paths:
         "403":
           description: Not Allowed
       summary: Query
+      tags:
+      - Blob Controller
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:agent
+        - qits:system
+        - qits:ci-run
+  /artifacts/api/repositories/{repo}/blobs/{id}:
+    get:
+      summary: "One stored file's bytes by content id, typed as uploaded; 404 when\
+        \ the repository holds no record of it."
+      operationId: getBlob
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: repo
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "The bytes, typed as uploaded; Cache-Control immutable."
+          content:
+            '*/*':
+              schema:
+                format: binary
+                type: string
+        "404":
+          description: No record of the content id in the repository.
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      tags:
+      - Blob Controller
+      security:
+      - SecurityScheme:
+        - qits:admin
+        - qits:agent
+        - qits:system
+        - qits:ci-run
+    head:
+      summary: Whether the repository holds a record of the content id; its type and
+        length in the headers.
+      operationId: headBlob
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: repo
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "Held: Content-Type and Content-Length as a GET answers."
+          content:
+            application/json:
+              schema: {}
+        "404":
+          description: No record of the content id in the repository.
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
       tags:
       - Blob Controller
       security:
@@ -2262,6 +2375,13 @@ components:
         diskTotalBytes:
           type: integer
           format: int64
+    UploadResult:
+      type: object
+      properties:
+        id:
+          type: string
+        existing:
+          type: boolean
   securitySchemes:
     SecurityScheme:
       type: openIdConnect
@@ -2269,4 +2389,4 @@ components:
       description: Authentication
 info:
   title: qits-artifacts API
-  version: 2026.1206.83850
+  version: 2026.1207.43722

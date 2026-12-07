@@ -10,6 +10,7 @@ import eu.wohlben.qits.artifacts.entity.SbomDocument;
 import eu.wohlben.qits.artifacts.persistence.DaemonBinaryRepository;
 import eu.wohlben.qits.artifacts.persistence.DocsSiteRepository;
 import eu.wohlben.qits.artifacts.persistence.SbomDocumentRepository;
+import eu.wohlben.qits.blobstore.control.BlobService;
 import eu.wohlben.qits.blobstore.control.BlobStore;
 import eu.wohlben.qits.blobstore.control.MetadataKeys;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -177,6 +178,35 @@ public class ProviderStates {
   // qits-2990: the release-origin door — one docker package two releases recorded, the newer from a
   // release request, the older from a release that named only its repository.
   public static final String A_RELEASE_ORIGIN = "a release origin recorded for a version";
+  // qits-3013: the qits CLI's `artifacts baselines push`/`pull` over the blob doors of the seeded
+  // ci-baselines repository — once without the blob a row names (HEAD and GET 404, the upload 201),
+  // once holding one (HEAD and GET 200).
+  public static final String NO_BASELINE = "a ci-baselines repository without the blob";
+  public static final String A_BASELINE = "a ci-baselines repository holding a blob";
+
+  /** The repository a contract baseline names in {@code git.repository.name}. */
+  static final String BASELINE_SOURCE = "contract-baselines-app";
+
+  static final String BASELINE_UPLOAD_PATH = "baselines/contract/uploaded.png";
+  static final String BASELINE_HELD_PATH = "baselines/contract/held.png";
+
+  /**
+   * The PNG the upload interaction sends: a valid signature and IHDR, distinct from every other
+   * suite's (each salts its own) and from {@link #BASELINE_HELD_PNG}, so the upload's 404s hold.
+   */
+  static final byte[] BASELINE_UPLOAD_PNG = contractPng(0x3013_0001);
+
+  /** The PNG {@link #A_BASELINE} stores. */
+  static final byte[] BASELINE_HELD_PNG = contractPng(0x3013_0002);
+
+  private static byte[] contractPng(int salt) {
+    java.nio.ByteBuffer png = java.nio.ByteBuffer.allocate(8 + 4 + 4 + 13 + 4);
+    png.put(new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
+    png.putInt(13).put("IHDR".getBytes(StandardCharsets.US_ASCII));
+    png.putInt(1).putInt(1).put(new byte[] {8, 6, 0, 0, 0});
+    png.putInt(salt);
+    return png.array();
+  }
 
   /** The release-origin state's package, its two versions and where they came from. */
   static final String ORIGIN_TYPE = "docker";
@@ -1177,6 +1207,7 @@ public class ProviderStates {
   @Inject SbomDocumentRepository sboms;
   @Inject BlobStore blobStore;
   @Inject ReleaseOriginService releaseOrigins;
+  @Inject BlobService blobService;
 
   private final Map<String, Supplier<Setup>> states = new LinkedHashMap<>();
 
@@ -1242,6 +1273,8 @@ public class ProviderStates {
     states.put(A_GO_MODULE_WITH_AN_SBOM, this::aGoModuleWithAnSbom);
     states.put(A_DOCS_SITE_PUBLISHED_BY_TWO_RELEASES, this::aDocsSitePublishedByTwoReleases);
     states.put(A_RELEASE_ORIGIN, this::aReleaseOrigin);
+    states.put(NO_BASELINE, this::noBaseline);
+    states.put(A_BASELINE, this::aBaseline);
   }
 
   /** Every state name this provider answers for. */
@@ -1395,7 +1428,51 @@ public class ProviderStates {
                   .setParameter(1, ArtifactsRepositorySeeder.GO)
                   .setParameter(2, GO_MODULES)
                   .executeUpdate();
+              // The contract baselines (qits-3013): the records only — the blobs stay, as every
+              // blob does, and a serve needs a record in the repository, so the 404s hold.
+              List<String> baselines =
+                  List.of(sha256(BASELINE_UPLOAD_PNG), sha256(BASELINE_HELD_PNG));
+              entityManager
+                  .createNativeQuery(
+                      "delete from artifact_metadata where record_id in (select id from"
+                          + " artifact_record where repository = ?1 and blob_id in ?2)")
+                  .setParameter(1, ArtifactsRepositorySeeder.CI_BASELINES)
+                  .setParameter(2, baselines)
+                  .executeUpdate();
+              entityManager
+                  .createNativeQuery(
+                      "delete from artifact_record where repository = ?1 and blob_id in ?2")
+                  .setParameter(1, ArtifactsRepositorySeeder.CI_BASELINES)
+                  .setParameter(2, baselines)
+                  .executeUpdate();
             });
+  }
+
+  // --- the ci-baselines states (qits-3013) ------------------------------------------------------
+
+  /** The seeded repository holds no record of {@link #BASELINE_UPLOAD_PNG}; the upload adds one. */
+  private Setup noBaseline() {
+    Map<String, String> params = new TreeMap<>();
+    params.put("repository", ArtifactsRepositorySeeder.CI_BASELINES);
+    params.put("id", sha256(BASELINE_UPLOAD_PNG));
+    params.put("repositoryName", BASELINE_SOURCE);
+    params.put("path", BASELINE_UPLOAD_PATH);
+    return new Setup(params, List.of());
+  }
+
+  /** {@link #BASELINE_HELD_PNG} uploaded as a CI run uploads it: a record in the repository. */
+  private Setup aBaseline() {
+    blobService.upload(
+        ArtifactsRepositorySeeder.CI_BASELINES,
+        "image/png",
+        new java.util.HashMap<>(
+            Map.of(
+                "git.repository.name", BASELINE_SOURCE, "qits.path", BASELINE_HELD_PATH)),
+        new ByteArrayInputStream(BASELINE_HELD_PNG));
+    Map<String, String> params = new TreeMap<>();
+    params.put("repository", ArtifactsRepositorySeeder.CI_BASELINES);
+    params.put("id", sha256(BASELINE_HELD_PNG));
+    return new Setup(params, List.of());
   }
 
   /** The state's slug: lower-cased, every run of non-alphanumerics replaced by {@code -}. */
@@ -2061,6 +2138,7 @@ public class ProviderStates {
       List.of(
           ArtifactsRepositorySeeder.CI_SCREENSHOTS,
           ArtifactsRepositorySeeder.CI_VIDEOS,
+          ArtifactsRepositorySeeder.CI_BASELINES,
           ArtifactsRepositorySeeder.IMAGES,
           ArtifactsRepositorySeeder.NPM,
           ArtifactsRepositorySeeder.MAVEN,

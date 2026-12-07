@@ -46,4 +46,17 @@ final class ArtifactsTestMedia {
     h.put("X-Artifacts-Meta-media.resolution.height", Integer.toString(height));
     return h;
   }
+
+  /** The complete required-key header set for a ci-baselines upload (qits-3013). */
+  static Map<String, String> baselineHeaders(String path) {
+    Map<String, String> h = new LinkedHashMap<>();
+    h.put("X-Artifacts-Meta-git.repository.name", "qits-landing-app");
+    h.put("X-Artifacts-Meta-qits.path", path);
+    return h;
+  }
+
+  /** Bytes a woff2 sniff accepts: the {@code wOF2} signature and a salt. */
+  static byte[] woff2(String salt) {
+    return ("wOF2" + salt).getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+  }
 }

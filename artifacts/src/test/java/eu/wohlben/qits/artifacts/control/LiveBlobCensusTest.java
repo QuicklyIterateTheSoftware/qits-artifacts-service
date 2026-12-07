@@ -1,5 +1,7 @@
 package eu.wohlben.qits.artifacts.control;
 
+import eu.wohlben.qits.blobstore.control.BlobService;
+import eu.wohlben.qits.blobstore.control.CiBaselinesProfile;
 import eu.wohlben.qits.blobstore.control.CiScreenshotsProfile;
 import eu.wohlben.qits.blobstore.control.CiVideosProfile;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -8,7 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import eu.wohlben.qits.artifacts.dto.StoreSummary;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
@@ -29,6 +34,8 @@ import org.junit.jupiter.api.Test;
 class LiveBlobCensusTest extends SeededStoreFixture {
 
   @Inject ArtifactExplorerService explorer;
+
+  @Inject BlobService blobService;
 
   @Test
   void everyLiveBlobIsAttributedToTheTypeWhoseIdentityNamesIt() throws Exception {
@@ -55,6 +62,33 @@ class LiveBlobCensusTest extends SeededStoreFixture {
     assertEquals(Set.of(), taken.live(SbomProfile.KEY).keySet());
     assertEquals(Set.of(), taken.live(CiScreenshotsProfile.KEY).keySet());
     assertEquals(Set.of(), taken.live(CiVideosProfile.KEY).keySet());
+    assertEquals(Set.of(), taken.live(CiBaselinesProfile.KEY).keySet());
+  }
+
+  @Test
+  void anUploadedBaselineIsLiveUnderItsOwnTypeRatherThanOrphaned() {
+    // qits-3013: the census reads artifact_record for every repository row and files it under the
+    // row's own type, so a ci-baselines record is live with no line naming the type — and a live
+    // blob is one BlobSweep never unlinks. Uploaded twice: the second record shares the blob.
+    repositoryService.ensure("ci-baselines", CiBaselinesProfile.KEY);
+    byte[] freeze =
+        "<html><body>census-baseline</body></html>".getBytes(StandardCharsets.UTF_8);
+    Map<String, String> meta =
+        Map.of("git.repository.name", "qits-landing-app", "qits.path", "a/freeze.html");
+    String id =
+        blobService
+            .upload("ci-baselines", "text/html", meta, new ByteArrayInputStream(freeze))
+            .id();
+    assertTrue(
+        blobService
+            .upload("ci-baselines", "text/html", meta, new ByteArrayInputStream(freeze))
+            .existing());
+
+    LiveBlobCensus.Census taken = census.take();
+
+    assertEquals(Map.of(id, (long) freeze.length), taken.live(CiBaselinesProfile.KEY));
+    assertTrue(taken.referenced().contains(id));
+    assertTrue(taken.rowless().stream().noneMatch(id::equals), "a baseline is never an orphan");
   }
 
   @Test

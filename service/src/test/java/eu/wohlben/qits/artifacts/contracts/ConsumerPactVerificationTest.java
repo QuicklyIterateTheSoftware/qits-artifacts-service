@@ -441,4 +441,14 @@ class ConsumerPactVerificationTest {
   Map<String, String> aReleaseOrigin() {
     return states.params(ProviderStates.A_RELEASE_ORIGIN);
   }
+
+  @State(ProviderStates.NO_BASELINE)
+  Map<String, String> noBaseline() {
+    return states.params(ProviderStates.NO_BASELINE);
+  }
+
+  @State(ProviderStates.A_BASELINE)
+  Map<String, String> aBaseline() {
+    return states.params(ProviderStates.A_BASELINE);
+  }
 }

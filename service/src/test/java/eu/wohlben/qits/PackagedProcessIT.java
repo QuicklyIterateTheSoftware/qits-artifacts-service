@@ -240,7 +240,14 @@ public class PackagedProcessIT {
         .body(
             "repositories.name",
             hasItems(
-                "ci-screenshots", "ci-videos", "qits", "npm", "maven", "daemons", "docs"));
+                "ci-screenshots",
+                "ci-videos",
+                "ci-baselines",
+                "qits",
+                "npm",
+                "maven",
+                "daemons",
+                "docs"));
 
     byte[] png = png(120, 80);
     String id =
@@ -673,7 +680,7 @@ public class PackagedProcessIT {
         .statusCode(200)
         .body("dryRun", equalTo(true))
         .body("graceWindow", equalTo("PT6H"))
-        .body("types", hasSize(9))
+        .body("types", hasSize(10))
         .body(
             "types.find { it.type == 'go-modules' }.strategy", equalTo("GoModulesGcStrategy"))
         .body("types.find { it.type == 'go-modules' }.dead", hasSize(0))
@@ -710,6 +717,10 @@ public class PackagedProcessIT {
             "types.find { it.type == 'ci-videos' }.note"
                 + " ?: types.find { it.type == 'ci-videos' }.error",
             containsString("byte"))
+        .body(
+            "types.find { it.type == 'ci-baselines' }.strategy",
+            equalTo("CiBaselinesGcStrategy"))
+        .body("types.find { it.type == 'ci-baselines' }.error", nullValue())
         .body("sweep.blobCount", equalTo(0))
         .body("sweep.blobIds", hasSize(0))
         .body("untouchable.blobCount", greaterThanOrEqualTo(0))
@@ -738,7 +749,7 @@ public class PackagedProcessIT {
         .statusCode(200)
         .body("dryRun", equalTo(false))
         .body("graceWindow", equalTo("PT6H"))
-        .body("types", hasSize(9))
+        .body("types", hasSize(10))
         .body("aborted", containsString("qits-platform-deployments"))
         .body("types.find { it.type == 'oci-images' }.error", containsString("qits-platform-deployments"))
         .body("types.find { it.type == 'npm-packages' }.deleted", hasSize(0))

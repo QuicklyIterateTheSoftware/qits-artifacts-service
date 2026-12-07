@@ -12,6 +12,7 @@ import eu.wohlben.qits.artifacts.entity.NpmDistTag;
 import eu.wohlben.qits.artifacts.entity.NpmVersion;
 import eu.wohlben.qits.artifacts.entity.OciManifest;
 import eu.wohlben.qits.artifacts.entity.OciTag;
+import eu.wohlben.qits.blobstore.control.CiBaselinesProfile;
 import eu.wohlben.qits.blobstore.control.CiScreenshotsProfile;
 import eu.wohlben.qits.blobstore.control.CiVideosProfile;
 import eu.wohlben.qits.artifacts.control.DaemonBinariesProfile;
@@ -433,6 +434,48 @@ class GcSweepExecutorTest extends GcFixture {
     assertTrue(refusedShots.error().contains("branch"), "the refusal names the rule to implement");
     assertNull(typeResult(refused, CiVideosProfile.KEY).error(), "videos still has no rows");
     assertTrue(blobStore.exists(screenshot), "fail-closed keeps every blob of the type");
+  }
+
+  @Test
+  void aBaselineBlobSurvivesASweepEvenWhenAnotherTypeReleasesTheSameBytes() throws Exception {
+    // qits-3013: ci-baselines is never collected. Two blobs, both aged far past the grace: one only
+    // a baseline names, and one a baseline AND a condemned daemon version name (blobs dedupe
+    // globally — a font a docs bundle also carried is the live shape). The daemon row goes; neither
+    // blob is unlinked, because the baselines plan retains its whole census set. And with no
+    // baselines strategy at all the census still keeps them: a type with no plan keeps everything.
+    repositoryService.ensure("ci-baselines", CiBaselinesProfile.KEY);
+    repositoryService.ensure(DAEMON_REPO, DaemonBinariesProfile.KEY);
+    String baselineOnly = agedBlob(81);
+    String shared = agedBlob(82);
+    recordRow("ci-baselines", baselineOnly);
+    recordRow("ci-baselines", shared);
+    daemonRow(DAEMON, "2026.601.10", shared, daysAgo(400), null);
+    daemonRow(DAEMON, "2026.701.20", agedBlob(83), daysAgo(300), null);
+    daemonRow(DAEMON, "2026.801.30", agedBlob(84), daysAgo(200), null);
+
+    GcSweepReport report =
+        executor.execute(
+            census.take(), List.of(daemonStrategy, new CiBaselinesGcStrategy()), GcPins.none());
+
+    GcTypeSweepResult baselines = typeResult(report, CiBaselinesProfile.KEY);
+    assertEquals("CiBaselinesGcStrategy", baselines.strategy());
+    assertEquals(GcRules.EXCLUDED_NOTE + CiBaselinesGcStrategy.NOTE, baselines.note());
+    assertNull(baselines.error(), "rows are this type's normal state, never a refusal");
+    assertEquals(List.of(), baselines.deleted());
+    assertEquals(
+        List.of(DAEMON + "@2026.601.10"),
+        identities(typeResult(report, DaemonBinariesProfile.KEY).deleted()),
+        "the other type's rule still ran");
+    assertEquals(List.of(), report.sweep().unlinkedBlobIds());
+    assertTrue(blobStore.exists(baselineOnly));
+    assertTrue(blobStore.exists(shared), "the baseline record keeps the shared bytes");
+    assertEquals(2, records.countByRepository("ci-baselines"));
+
+    GcSweepReport withoutStrategy =
+        executor.execute(census.take(), List.of(daemonStrategy), GcPins.none());
+    assertEquals(List.of(), withoutStrategy.sweep().unlinkedBlobIds());
+    assertTrue(blobStore.exists(baselineOnly));
+    assertTrue(blobStore.exists(shared));
   }
 
   @Test

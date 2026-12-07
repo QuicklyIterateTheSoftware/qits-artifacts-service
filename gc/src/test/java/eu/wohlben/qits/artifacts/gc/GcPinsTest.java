@@ -43,7 +43,7 @@ import org.junit.jupiter.api.Test;
 class GcPinsTest extends GcFixture {
 
   /** The nine types this deployment registers — see {@code GcPlanTest} for the arithmetic. */
-  private static final int REGISTERED_TYPES = 9;
+  private static final int REGISTERED_TYPES = 10;
 
   @Inject GcPlanner planner;
   @Inject GcSweepExecutor executor;

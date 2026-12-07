@@ -45,7 +45,8 @@ class MachineReadAccessTest {
             "maven", "maven-packages",
             "daemons", "daemon-binaries",
             "docs", "docs",
-            "ci-screenshots", "ci-screenshots")
+            "ci-screenshots", "ci-screenshots",
+            "ci-baselines", "ci-baselines")
         .forEach(
             (repository, type) ->
                 given()
@@ -63,6 +64,8 @@ class MachineReadAccessTest {
         switch (reader) {
           case "ci-run" -> MachineTokens.forCiRun();
           case "system" -> MachineTokens.forSystem();
+          case "admin" -> MachineTokens.forAdmin();
+          case "agent" -> MachineTokens.forAgent();
           default -> throw new IllegalArgumentException(reader);
         };
     return given().header("Authorization", "Bearer " + token);
@@ -125,6 +128,62 @@ class MachineReadAccessTest {
         .get(BASE + "/repositories/ci-screenshots/blobs?meta.git.branch.name=main")
         .then()
         .statusCode(200);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ci-run", "system", "admin", "agent"})
+  void readsABaselineByContentIdAndByPath(String reader) {
+    // qits-3013: the four read roles on ci-baselines, with the gate on and real tokens. `admin` is
+    // what a signed-in person's bearer carries (every account holds qits:admin at the idp).
+    String path = "machine-read/" + reader + "/" + RUN + ".json";
+    String id =
+        as("ci-run")
+            .contentType("application/json")
+            .headers(ArtifactsTestMedia.baselineHeaders(path))
+            .body(("{\"reader\":\"" + reader + "\",\"run\":\"" + RUN + "\"}").getBytes())
+            .when()
+            .post(BASE + "/repositories/ci-baselines/blobs")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("id");
+    as(reader)
+        .when()
+        .get(BASE + "/repositories/ci-baselines/blobs/" + id)
+        .then()
+        .statusCode(200)
+        .contentType("application/json");
+    as(reader)
+        .when()
+        .get(BASE + "/repositories/ci-baselines/blobs?meta.qits.path=" + path)
+        .then()
+        .statusCode(200)
+        .body("records.id", hasItem(id));
+  }
+
+  @Test
+  void aBaselineIsNotReadableWithoutAReadRoleOrWithoutABearer() {
+    String id =
+        as("ci-run")
+            .contentType("application/json")
+            .headers(ArtifactsTestMedia.baselineHeaders("refused/" + RUN + ".json"))
+            .body(("{\"refused\":\"" + RUN + "\"}").getBytes())
+            .when()
+            .post(BASE + "/repositories/ci-baselines/blobs")
+            .then()
+            .statusCode(201)
+            .extract()
+            .path("id");
+    String none = MachineTokens.withRoles(Set.of("qits:git:external"), "qits-platform");
+    given()
+        .header("Authorization", "Bearer " + none)
+        .when()
+        .get(BASE + "/repositories/ci-baselines/blobs/" + id)
+        .then()
+        .statusCode(403);
+    // What an <img src> sends: no Authorization header (a session cookie is the edge's, and this
+    // service reads no cookie). Refused, so a page must fetch with its bearer.
+    given().when().get(BASE + "/repositories/ci-baselines/blobs/" + id).then().statusCode(401);
   }
 
   @Test
