@@ -160,8 +160,15 @@ class ConsumerPactVerificationTest {
           // An interaction without a bearer names no caller of its own, so the suite names the one
           // the consumer is (epic qits-543, qits-1358) rather than leaning on a forward-auth dev
           // user: a platform service sends its own qits:system bearer, anything else — the CLI,
-          // the bootstrap — a signed-in operator's. The open wires never ask for either.
-          http.setHeader("Authorization", callerOf(consumer));
+          // the bootstrap — a signed-in operator's. The open wires never ask for either. A blob
+          // upload is a CI run's alone (qits-3013), so it is sent as one, as
+          // GoldenMasterRecordingTest sends it.
+          String path = http.getPath().split("\\?", 2)[0];
+          http.setHeader(
+              "Authorization",
+              "POST".equals(http.getMethod()) && path.endsWith("/blobs")
+                  ? SuiteBearers.ciRun()
+                  : callerOf(consumer));
         }
       }
       return super.executeInteraction(client, request);
