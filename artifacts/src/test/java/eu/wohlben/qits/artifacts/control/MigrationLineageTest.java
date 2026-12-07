@@ -84,12 +84,14 @@ class MigrationLineageTest {
    * enforces and the set the database accepts become one set. V1 listed seven; V3 re-enumerated the
    * whole check — dropped by name, re-added naming every key — to add {@code SBOMS}, which is the
    * widening rule this list exists to keep honest. V9 did the same for {@code GO_MODULES}
-   * (qits-3108); its cache twin {@code GO_PROXY} stays refused with the other cache keys.
+   * (qits-3108); its cache twin {@code GO_PROXY} stays refused with the other cache keys. V12 did
+   * it once more for {@code CI_BASELINES} (qits-3013).
    */
   private static final List<String> DECLARED_TYPES =
       List.of(
           "CI_SCREENSHOTS",
           "CI_VIDEOS",
+          "CI_BASELINES",
           "OCI_IMAGES",
           "NPM_PACKAGES",
           "MAVEN_PACKAGES",

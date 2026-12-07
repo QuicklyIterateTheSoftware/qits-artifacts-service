@@ -15,6 +15,7 @@ import eu.wohlben.qits.artifacts.dto.RepositorySummary;
 import eu.wohlben.qits.artifacts.dto.StoreSummary;
 import eu.wohlben.qits.blobstore.control.ArtifactListFilter;
 import eu.wohlben.qits.blobstore.control.BlobDiskIndex;
+import eu.wohlben.qits.blobstore.control.CiBaselinesProfile;
 import eu.wohlben.qits.blobstore.control.CiScreenshotsProfile;
 import eu.wohlben.qits.blobstore.control.CiVideosProfile;
 import eu.wohlben.qits.blobstore.control.RepositoryTypeProfiles;
@@ -573,7 +574,9 @@ public class ArtifactExplorerService {
       // Published VERSIONS, not files. A docs bundle is fifty-odd paths and none of them is an
       // identity, so counting files here would report a number no other view of this type uses.
       case DocsProfile.KEY -> docsSites.countByRepository(repository.name);
-      case CiScreenshotsProfile.KEY, CiVideosProfile.KEY ->
+      // Records — one per upload, so a re-uploaded identical baseline counts twice here while
+      // sizeOf below counts its bytes once.
+      case CiScreenshotsProfile.KEY, CiVideosProfile.KEY, CiBaselinesProfile.KEY ->
           records.countByRepository(repository.name);
       // Stored documents — one number, the same type-dependent meaning as the lines above. This
       // arm is the one every @QuarkusTest here would miss: the suites wipe rows and seed their
@@ -596,7 +599,8 @@ public class ArtifactExplorerService {
       case MavenPackagesProfile.KEY -> mavenBytes(repository.name);
       case DaemonBinariesProfile.KEY -> daemonBytes(repository.name);
       case DocsProfile.KEY -> docsBytes(repository.name);
-      case CiScreenshotsProfile.KEY, CiVideosProfile.KEY -> recordBytes(repository.name);
+      case CiScreenshotsProfile.KEY, CiVideosProfile.KEY, CiBaselinesProfile.KEY ->
+          recordBytes(repository.name);
       case SbomProfile.KEY -> sbomBytes(repository.name);
       case GoModulesProfile.KEY -> goBytes(repository.name);
       default -> throw unservable(repository);

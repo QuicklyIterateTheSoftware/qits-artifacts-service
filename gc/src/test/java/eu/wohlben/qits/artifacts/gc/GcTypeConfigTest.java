@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import eu.wohlben.qits.blobstore.control.CiBaselinesProfile;
 import eu.wohlben.qits.blobstore.control.CiScreenshotsProfile;
 import eu.wohlben.qits.blobstore.control.CiVideosProfile;
 import eu.wohlben.qits.artifacts.control.DaemonBinariesProfile;
@@ -80,8 +81,10 @@ class GcTypeConfigTest extends GcFixture {
     assertEquals(GcPolicy.OWN, strategies.get(GoModulesProfile.KEY));
     assertEquals(GcPolicy.EXCLUDED, strategies.get(CiScreenshotsProfile.KEY));
     assertEquals(GcPolicy.EXCLUDED, strategies.get(CiVideosProfile.KEY));
+    // qits-3013: every released tag of the consumer names its baselines, so none is ever garbage.
+    assertEquals(GcPolicy.EXCLUDED, strategies.get(CiBaselinesProfile.KEY));
     assertEquals(
-        9,
+        10,
         strategies.size(),
         "the cache types are not merely unconfigured here — they are unregistered");
 
@@ -94,6 +97,7 @@ class GcTypeConfigTest extends GcFixture {
     assertEquals(Duration.ZERO, config.requireWindow(GoModulesProfile.KEY));
     assertEquals(Optional.empty(), windows.get(CiScreenshotsProfile.KEY));
     assertEquals(Optional.empty(), windows.get(CiVideosProfile.KEY));
+    assertEquals(Optional.empty(), windows.get(CiBaselinesProfile.KEY));
   }
 
   @Test
@@ -105,6 +109,7 @@ class GcTypeConfigTest extends GcFixture {
 
     assertEquals(
         List.of(
+            "ci-baselines",
             "ci-screenshots",
             "ci-videos",
             "daemon-binaries",
@@ -131,6 +136,11 @@ class GcTypeConfigTest extends GcFixture {
     assertEquals("excluded", videos.strategy());
     assertNull(videos.window(), "a window beside a type nobody collects reads as a running rule");
     assertEquals(GcRules.EXCLUDED, videos.rule());
+
+    GcTypeConfiguration baselines = line(report, CiBaselinesProfile.KEY);
+    assertEquals("excluded", baselines.strategy());
+    assertNull(baselines.window());
+    assertEquals(GcRules.EXCLUDED, baselines.rule());
   }
 
   @Test
@@ -245,7 +255,8 @@ class GcTypeConfigTest extends GcFixture {
         "the type's own line names the closure and the fail-closed rule");
 
     // The two nobody collects — excluded by the settlement, and still saying so.
-    for (String type : List.of(CiScreenshotsProfile.KEY, CiVideosProfile.KEY)) {
+    for (String type :
+        List.of(CiScreenshotsProfile.KEY, CiVideosProfile.KEY, CiBaselinesProfile.KEY)) {
       String wire = RepositoryTypeProfile.wireNameOf(type);
       assertEquals(List.of(), dead.get(wire), wire + " must still condemn nothing");
       assertEquals(List.of(), kept.get(wire));

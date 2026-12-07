@@ -92,8 +92,8 @@ contributed as `RepositoryTypeProfile` beans, and each qits-registries module sh
 its format — hosted and cache — so the cache profiles arrive on the classpath whether this service
 wants them or not. `quarkus.arc.exclude-types` in `service/src/main/resources/application.properties`
 vetoes the three, which is what makes "the caches are the mirror's" true rather than merely
-intended: `RepositoryTypeProfiles` then indexes exactly eight keys, `ensure` answers a request for
-any other with a 400 naming what IS registered, and the GC plan reports those same eight.
+intended: `RepositoryTypeProfiles` then indexes exactly ten keys, `ensure` answers a request for
+any other with a 400 naming what IS registered, and the GC plan reports those same ten.
 
 `artifacts/` owns its **own datasource, persistence unit and Flyway lineage**
 (`db/artifacts/migration`, a separate H2 under `~/.qits/data/artifacts`). It always did — that
@@ -107,9 +107,19 @@ native binary, which has no `org.h2.server.TcpServer` to start.
 
 ## The blob store
 
-A **repository** is a name plus a type (`ci-screenshots`, `ci-videos`); the type selects the
-validation profile and the size cap. A **record** is one immutable upload: the content id is the
-SHA-256 of the bytes, so many records may share one blob and stay distinct rows.
+A **repository** is a name plus a type (`ci-screenshots`, `ci-videos`, `ci-baselines`); the type
+selects the validation profile and the size cap. A **record** is one immutable upload: the content id
+is the SHA-256 of the bytes, so many records may share one blob and stay distinct rows.
+
+**`ci-baselines` (qits-3013) is the one of the three with a producer and a permanent rule.**
+qits-landing-app's regenerated test baselines — PNG screenshots, HTML freezes, the JSON manifest,
+woff2 fonts — live here instead of in git, and the consumer's tree keeps only each file's digest.
+The type (`CiBaselinesProfile`, qits-blobstore) accepts `image/png`, `text/html`,
+`application/json` and `font/woff2`, requires `git.repository.name` and `qits.path`, and caps one
+file at 64 MiB. A re-upload of unchanged bytes answers the same id with `existing: true` and stores
+nothing new. **Nothing of it is ever garbage-collected**: every released tag of the consumer names
+its baselines by SHA-256 forever, so `CiBaselinesGcStrategy` keeps every record and every blob one
+names (see "Garbage collection").
 
 Metadata is a flat `String -> String` map, delivered as `X-Artifacts-Meta-*` request headers and
 queried as exact-match `?meta.<key>=<value>` predicates, with a `?latest` collapse. That is the
@@ -118,8 +128,9 @@ foreign key.** Nothing here breaks when qits' schema moves, and nothing here nee
 into another context's tables.
 
     PUT  /artifacts/api/repositories/{repo}                 ensure a repository — qits:system
-    POST /artifacts/api/repositories/{repo}/blobs           upload, raw body + X-Artifacts-Meta-* — qits:ci-run
-    GET  /artifacts/api/repositories/{repo}/blobs/{id}      serve — qits:admin, qits:agent, qits:system or qits:ci-run, cacheable, immutable
+    POST /artifacts/api/repositories/{repo}/blobs           upload, raw body + X-Artifacts-Meta-* — qits:ci-run  (uploadBlob)
+    GET  /artifacts/api/repositories/{repo}/blobs/{id}      serve — qits:admin, qits:agent, qits:system or qits:ci-run, cacheable, immutable  (getBlob)
+    HEAD /artifacts/api/repositories/{repo}/blobs/{id}      held? type and length, no body — the same four roles  (headBlob)
     GET  /artifacts/api/repositories/{repo}/blobs?meta.…    query — qits:admin, qits:agent, qits:system or qits:ci-run
 
 A **repository** here is a named bucket of artifacts — the Maven/npm sense of the word, not
@@ -131,7 +142,11 @@ Writes require a machine token from qits-platform-idp — a bearer with `aud=qit
 which is off by default: off, the write surface is open exactly as it was before qits-platform-idp existed.
 The upload is a publish, so it takes `qits:ci-run` only: CI is the only publisher (USER RULING
 2026-09-13; see "Who may publish").
-Reads are never guarded — a blob must be usable directly as an `<img>`/`<video>` src.
+Reads take one of the four read roles **and a bearer**: the service authenticates bearers only and
+the edge injects no identity, so a bare `<img src>` answers 401. A signed-in person's token carries
+`qits:admin`, so a browser page reads a blob by fetching it with its bearer and rendering the bytes.
+The serve also needs a record of the content id in the named repository (`BlobService.serve`), so a
+blob stored only under another repository answers 404 here.
 
 ## The git host
 
@@ -1280,7 +1295,7 @@ one.
 | type | strategy | window |
 |---|---|---|
 | `oci-images`, `npm-packages`, `maven-packages`, `daemon-binaries`, `docs`, `sboms` | `own` | `P0D` |
-| `ci-screenshots`, `ci-videos` | `excluded` | — (a window beside a type nobody collects reads as a running rule) |
+| `ci-screenshots`, `ci-videos`, `ci-baselines` | `excluded` | — (a window beside a type nobody collects reads as a running rule) |
 
 **All six windows went to `P0D` on 2026-09-05**, from `P3D` the day before and `P30D`/`P90D` before
 that, and zero is a different kind of number than the two that preceded it: **retention IS the
@@ -1330,6 +1345,7 @@ this platform. What each one condemns, in one line each — the sections below c
 | `docs` | `own`, `P0D` | a published **version** of a site — never a file, because `docs_file` cascades | the last 2 versions of every site | `docs_file.blob_id` of surviving versions |
 | `sboms` | `own`, `P0D` | one stored document, `packageType/packageName@version` | the last 2 released documents of every package | `sbom_document.blob_id`, sized from the row |
 | `ci-screenshots`, `ci-videos` | `excluded` | **nothing** — no engine is configured, so nothing of them is ever deleted | everything | `artifact_record.blob_id`, reported live |
+| `ci-baselines` | `excluded` — **permanently** (qits-3013) | **nothing, ever** — every released tag of the consumer names its baselines by SHA-256 | everything; the plan retains the whole census set, so a blob another type releases survives too | `artifact_record.blob_id`, reported live |
 | `oci-mirror`, `npm-proxy`, `maven-proxy` | none here | **nothing** — no profile claims them, so `GcPlanner` omits them rather than reporting zeros | everything | qits-platform-mirror's, with the cache engine |
 
 `GcTypeConfigTest` is the guard over that table and is edited **deliberately, once per workstream**:
@@ -1815,6 +1831,7 @@ maven: a kept version whose go.mod cannot be read keeps every Go identity that r
     "types": [                          // one line per type: configured engine, window, outcome, note
       "ci-screenshots (excluded): excluded by configuration, so nothing of it is ever deleted — a decision, not a gap — stub: the golden-diff loop has never produced a screenshot.",
       "ci-videos (excluded): excluded by configuration, so nothing of it is ever deleted — a decision, not a gap — stub: the golden-diff loop has never produced a video.",
+      "ci-baselines (excluded): excluded by configuration, so nothing of it is ever deleted — a decision, not a gap — permanent: every released tag of the consumer names its baselines by SHA-256, so no record of this type is ever collected and every blob it names is kept.",
       "oci-images (own, P0D): 12 identities condemned, 28 kept, 9 blobs freed, 384.0 MiB reclaimable",
       "npm-packages (own, P0D): 1 identities condemned, 4 kept, 1 blobs freed, 17.5 KiB reclaimable",
       "maven-packages (own, P0D): 1 identities condemned, 6 kept, 2 blobs freed, 40.3 KiB reclaimable",
@@ -1917,8 +1934,9 @@ Details a reader trips over otherwise:
   "nobody is collecting" and "nobody is *meant* to be collecting" are three answers, and the report
   distinguishes them: an unclaimed type carries "no strategy registered" (what a **new**
   `RepositoryType` reads as on the day it lands, proved by `GcPlanTest` over an empty registration),
-  while `ci-screenshots` and `ci-videos` carry the excluded line on their own entry as well as in
-  the configuration echo.
+  while `ci-screenshots`, `ci-videos` and `ci-baselines` carry the excluded line on their own entry
+  as well as in the configuration echo. The two media types are stubs that refuse once rows exist;
+  `ci-baselines` is a final rule that never refuses and retains its whole census set.
 - **Every type on an engine refuses when the pins are missing** — all six of them. A run with
   qits-cd or qits-ci unreachable reports them as `live pins unavailable` rather than planning them
   against "nothing is pinned". Two of them are pinned by *coordinate* (an image sha, a daemon
@@ -1973,7 +1991,7 @@ app's `application.properties` overrides them.
 | `qits.artifacts.gc.type.<wire-name>.strategy` | per type, see "The settlement" | which engine collects a repository type: `own` or `excluded` here — the `cache` engine is qits-platform-mirror's. Every registered type must have one, and a missing entry is refused, not defaulted |
 | `qits.artifacts.gc.type.<wire-name>.window` | `P0D` for all six own types | how long an identity may sit unaccessed before it is eligible, ISO-8601. At the shipped zero the keep-classes are the whole retention policy. Absent for an `excluded` type |
 | `qits.auth.machine.required` | `true` (`%dev`/`%test`: `false`) | the machine-token rollout gate, shipped at its live value since qits-765 (it used to arrive as `QITS_AUTH_MACHINE_REQUIRED=true` from qits-configuration). Off, the JSON admin write surface is open — network trust — and every wire accepts an anonymous publish, because the OIDC tenant follows this same key and a refusal would be demanding a credential nothing could validate. On, its writes need a bearer with `aud=qits-platform`, `PublishGuard` validates a bearer presented on a publish route, and a publish carrying none is refused on all six wires |
-| `qits.artifacts.startup-seed.enabled` | `true` | self-seed the hosted roots: `ci-screenshots`, `ci-videos`, `qits`, `npm`, `maven`, `daemons`, `docs`, `sboms`. No cache root — those are qits-platform-mirror's |
+| `qits.artifacts.startup-seed.enabled` | `true` | self-seed the hosted roots: `ci-screenshots`, `ci-videos`, `ci-baselines`, `qits`, `npm`, `maven`, `daemons`, `docs`, `sboms`. No cache root — those are qits-platform-mirror's |
 | `quarkus.oidc.auth-server-url` | `https://idp.qits.${QITS_DOMAIN}/idp` | the idp, reached through the edge at its own host (qits-1410), for validating an inbound machine token. Discovery is on (qits-708): the tenant reads `<this>/.well-known/openid-configuration` for the JWKS address and for the issuer every bearer's `iss` must equal. No issuer is configured anywhere (qits-730) |
 | `qits.artifacts.oci.max-layer-size` | `1G` | the registry's per-layer cap, enforced while streaming |
 | `qits.artifacts.oci.max-manifest-size` | `4M` | manifests are buffered whole to be digested and parsed |
@@ -1995,7 +2013,7 @@ limit-aware stream RESTEasy uses and caps the layer while streaming.
 It is `1088M` = 1 GiB + 64M of slack, deliberately above `qits.artifacts.oci.max-layer-size`: were
 they equal the wire 413 would always win, and a client would get an empty-bodied 413 with the
 connection reset instead of the spec's error envelope. It must also never drop below 64M or the
-`ci-videos` cap breaks silently. Raising it raises the ceiling for every route in this process; the
+`ci-videos` and `ci-baselines` caps (64M each) break silently. Raising it raises the ceiling for every route in this process; the
 tradeoff, the mechanism, and what an operator can actually do about it are in
 `docs/issues/2026-07-19_artifacts-global-max-body-size-widens-public-ingest-dos.md`.
 

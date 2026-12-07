@@ -1,6 +1,7 @@
 package eu.wohlben.qits.artifacts.control;
 
 import eu.wohlben.qits.blobstore.control.ArtifactRepositoryService;
+import eu.wohlben.qits.blobstore.control.CiBaselinesProfile;
 import eu.wohlben.qits.blobstore.control.CiScreenshotsProfile;
 import eu.wohlben.qits.blobstore.control.CiVideosProfile;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -8,8 +9,8 @@ import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.inject.Inject;
 
 /**
- * Idempotently ensures the default repository rows exist: the two CI types ({@code ci-screenshots},
- * {@code ci-videos}), the platform image repository ({@code qits}, type {@code oci-images}), the
+ * Idempotently ensures the default repository rows exist: the three CI types ({@code ci-screenshots},
+ * {@code ci-videos}, {@code ci-baselines}), the platform image repository ({@code qits}, type {@code oci-images}), the
  * hosted npm root ({@code npm}), the hosted maven root ({@code maven}), the daemon root ({@code
  * daemons}) and the docs root ({@code docs}), the SBOM root ({@code sboms}) and the hosted Go
  * modules ({@code go}). Invoked by the service-side startup gate ({@code
@@ -31,6 +32,15 @@ public class ArtifactsRepositorySeeder {
 
   public static final String CI_SCREENSHOTS = "ci-screenshots";
   public static final String CI_VIDEOS = "ci-videos";
+
+  /**
+   * Regenerated test baselines (qits-3013): qits-landing-app's screenshots, HTML freezes, JSON
+   * manifest and fonts, moved out of git and addressed by SHA-256 from the consumer's tree. Seeded
+   * for the same reason as {@link #IMAGES}: the consumer's CI uploads into it by name alone. Never
+   * garbage-collected — every released tag of the consumer names its blobs forever ({@code
+   * CiBaselinesGcStrategy}).
+   */
+  public static final String CI_BASELINES = "ci-baselines";
 
   /**
    * The platform's own image repository. The registry creates nothing implicitly, and the
@@ -92,6 +102,7 @@ public class ArtifactsRepositorySeeder {
   public void ensureDefaults() {
     repositoryService.ensure(CI_SCREENSHOTS, CiScreenshotsProfile.KEY);
     repositoryService.ensure(CI_VIDEOS, CiVideosProfile.KEY);
+    repositoryService.ensure(CI_BASELINES, CiBaselinesProfile.KEY);
     repositoryService.ensure(IMAGES, OciImagesProfile.KEY);
     repositoryService.ensure(NPM, NpmPackagesProfile.KEY);
     repositoryService.ensure(MAVEN, MavenPackagesProfile.KEY);

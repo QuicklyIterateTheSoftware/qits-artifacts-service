@@ -60,11 +60,14 @@ import java.util.Set;
  *       docs GC release could never reach the unlink because the sweep skips row-less blobs.
  *   <li>{@code sboms} — {@code sbom_document.blob_id}, sized from the row.
  *   <li>{@code go-modules} — {@code go_module_file.blob_id}, sized from the row.
- *   <li>{@code ci-screenshots} / {@code ci-videos} — {@code artifact_record.blob_id}, sized from the
- *       row, the one place a size sits beside an id.
+ *   <li>{@code ci-screenshots} / {@code ci-videos} / {@code ci-baselines} — {@code
+ *       artifact_record.blob_id}, sized from the row, the one place a size sits beside an id. The
+ *       record read below runs for EVERY repository row, so a {@code ci-baselines} record is live
+ *       under {@code CI_BASELINES} with no line naming the type (qits-3013) — and a live blob is
+ *       one {@code BlobSweep} never unlinks.
  * </ul>
  *
- * <p>Records are attributed to their repository's type rather than only to the two CI types. No
+ * <p>Records are attributed to their repository's type rather than only to the CI types. No
  * protocol repository can hold one — their profiles accept no media type, so {@code BlobService}
  * refuses the upload — and attributing by the row rather than by an assumption is what keeps this
  * honest if that ever changes.

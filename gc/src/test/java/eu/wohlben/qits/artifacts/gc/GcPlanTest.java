@@ -47,7 +47,7 @@ class GcPlanTest extends GcFixture {
    * — daemon-binaries, docs and now sboms. The cache profiles are excluded from discovery, so a
    * report has eight lines, not ten.
    */
-  private static final int REGISTERED_TYPES = 9;
+  private static final int REGISTERED_TYPES = 10;
 
   @Inject GcPlanner planner;
 
@@ -65,6 +65,7 @@ class GcPlanTest extends GcFixture {
 
     assertEquals(
         List.of(
+            "CiBaselinesGcStrategy",
             "CiScreenshotsGcStrategy",
             "CiVideosGcStrategy",
             "DaemonBinariesGcStrategy",
@@ -114,6 +115,14 @@ class GcPlanTest extends GcFixture {
           assertEquals(GcRules.EXCLUDED_NOTE + CiScreenshotsGcStrategy.NOTE, type.note());
           assertTrue(type.note().contains("branch-scoped"), "the note names the intended rule");
           assertNull(type.error(), "zero rows: the stub plans nothing rather than refusing");
+          assertEquals(0, type.dead().size());
+        }
+        case "ci-baselines" -> {
+          // qits-3013: excluded for good, not a stub — no refusal whatever the rows.
+          assertEquals("CiBaselinesGcStrategy", type.strategy());
+          assertEquals(GcRules.EXCLUDED_NOTE + CiBaselinesGcStrategy.NOTE, type.note());
+          assertTrue(type.note().contains("permanent"), "the note says the rule is final");
+          assertNull(type.error());
           assertEquals(0, type.dead().size());
         }
         case "ci-videos" -> {

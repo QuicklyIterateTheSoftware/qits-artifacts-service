@@ -64,10 +64,11 @@ class GcPlanControllerTest {
         .body("dryRun", is(true))
         .body("generatedAt", notNullValue())
         .body("graceWindow", is("PT6H"))
-        .body("types", hasSize(9))
+        .body("types", hasSize(10))
         .body(
             "types.type",
             org.hamcrest.Matchers.containsInAnyOrder(
+                "ci-baselines",
                 "ci-screenshots",
                 "ci-videos",
                 "oci-images",
@@ -82,6 +83,9 @@ class GcPlanControllerTest {
         .body(
             "types.find { it.type == 'ci-screenshots' }.strategy", is("CiScreenshotsGcStrategy"))
         .body("types.find { it.type == 'ci-videos' }.strategy", is("CiVideosGcStrategy"))
+        .body("types.find { it.type == 'ci-baselines' }.strategy", is("CiBaselinesGcStrategy"))
+        .body("types.find { it.type == 'ci-baselines' }.error", nullValue())
+        .body("types.find { it.type == 'ci-baselines' }.dead", hasSize(0))
         .body("types.find { it.type == 'docs' }.strategy", is("DocsGcStrategy"))
         .body("types.find { it.type == 'sboms' }.strategy", is("SbomGcStrategy"))
         .body("types.find { it.type == 'go-modules' }.strategy", is("GoModulesGcStrategy"))
@@ -119,7 +123,7 @@ class GcPlanControllerTest {
         .get("/artifacts/api/gc/plan")
         .then()
         .statusCode(200)
-        .body("configuration", hasSize(9))
+        .body("configuration", hasSize(10))
         .body("configuration.find { it.type == 'oci-images' }.strategy", is("own"))
         .body("configuration.find { it.type == 'oci-images' }.window", is("P0D"))
         .body("configuration.find { it.type == 'maven-packages' }.strategy", is("own"))
@@ -133,6 +137,8 @@ class GcPlanControllerTest {
         .body("configuration.find { it.type == 'go-modules' }.window", is("P0D"))
         .body("configuration.find { it.type == 'ci-videos' }.strategy", is("excluded"))
         .body("configuration.find { it.type == 'ci-videos' }.window", nullValue())
+        .body("configuration.find { it.type == 'ci-baselines' }.strategy", is("excluded"))
+        .body("configuration.find { it.type == 'ci-baselines' }.window", nullValue())
         .body("executable", is(false))
         .body("pinFailures", hasSize(5))
         .body(
@@ -202,7 +208,7 @@ class GcPlanControllerTest {
         .body("summary.reclaimableBytes", is(0))
         .body("summary.reclaimable", is("0 B"))
         .body("summary.identitiesCondemned", is(0))
-        .body("summary.types", hasSize(9))
+        .body("summary.types", hasSize(10))
         .body(
             "summary.types.find { it.startsWith('ci-videos') }",
             org.hamcrest.Matchers.containsString("excluded by configuration"))
@@ -279,7 +285,7 @@ class GcPlanControllerTest {
         .body("aborted", org.hamcrest.Matchers.containsString("qits-platform-deployments"))
         .body("aborted", org.hamcrest.Matchers.containsString("qits-ci"))
         .body("aborted", org.hamcrest.Matchers.containsString("qits-platform-maintenance"))
-        .body("types", hasSize(9))
+        .body("types", hasSize(10))
         .body("types.deleted.flatten()", hasSize(0))
         .body("sweep.blobsUnlinked", is(0))
         .body("sweep.bytesReclaimed", is(0))
@@ -552,7 +558,7 @@ class GcPlanControllerTest {
         .then()
         .statusCode(200)
         .body("aborted", nullValue())
-        .body("types", hasSize(9))
+        .body("types", hasSize(10))
         .body("types.deleted.flatten()", hasSize(0))
         .body("sweep.blobsUnlinked", is(0))
         .body("sweep.bytesReclaimed", is(0))

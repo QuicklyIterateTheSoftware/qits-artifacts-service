@@ -279,6 +279,11 @@ table `go_proxy_document` — widens `ck_artifact_repository_type` to nine types
 (never `GO_PROXY`, the mirror's), and lets `content_hash` take the `go` ecosystem with a module path
 up to 1024 characters.
 
+**V12 (qits-3013) widens `ck_artifact_repository_type` to ten types with `CI_BASELINES`** — the
+`ci-baselines` blob type (`CiBaselinesProfile`, qits-blobstore). It stores ordinary
+`artifact_record` rows, so it is the constraint and nothing else: no table, no entity diagram
+change.
+
 **The blob store's three tables are in this lineage too** (`blob`, `blob_content`, `blob_chunk`),
 copied verbatim from `qits-registries-javalib`'s `blobstore/src/main/resources/db/blobstore-tables.sql` — which is what
 that library tells its consumers to do, and which its own suite applies unedited so the DDL is
@@ -503,7 +508,9 @@ collection" section is the contract; these are the rules that get "helpfully" re
   bespoke strategies with `CacheEvictionStrategy` + `OwnArtifactsStrategy`,
   mapped onto types by `qits.artifacts.gc.type.<wire-name>.strategy|window` (`GcTypeConfig`).
   Here: `oci-images`, `daemon-binaries`, `npm-packages`, `maven-packages`, `docs` and `sboms` run
-  the own engine, and only the two CI types are `excluded` — a decision rather than a gap. **The three cache
+  the own engine, and only the three CI types are `excluded` — a decision rather than a gap; for
+  `ci-baselines` (qits-3013) a permanent one, because every released tag of qits-landing-app names
+  its baselines by SHA-256. **The three cache
   types have no entry at all**, because their profiles are not registered in this service; a
   `RepositoryType` constant is not enough to need a line, a registered profile is.
   `GcTypeConfigTest` is the guard, and it is edited
@@ -655,7 +662,7 @@ collection" section is the contract; these are the rules that get "helpfully" re
   `qits.artifacts.gc`: a mapping rooted at the wider prefix would claim `blob-grace-period` and the
   pin urls, which other classes read.
 
-Eight strategy classes exist, one per registered type, and **six of them are thin binders rather
+Ten strategy classes exist, one per registered type, and **six of them are thin binders rather
 than rules** — `OciImageGcStrategy`, `DaemonBinariesGcStrategy`, `NpmPackagesGcStrategy`,
 `MavenPackagesGcStrategy`, `DocsGcStrategy` and `SbomGcStrategy` on the own engine, each naming its
 `*GcAdapter` and nothing else. The three cache binders left with their engine. A class that is four lines long is doing its
@@ -665,7 +672,12 @@ classes, because their intended rules diverge in kind (branch-scoped against byt
 shared base for two unimplemented rules would decide their shape before either was designed. Both
 types are `excluded` in configuration, the stubs plan `nothingDies` at zero rows under a `note()`
 naming the intended rule, and they **fail closed the day rows exist** — a plan over rows with no
-implemented rule is a guess. A few things the strategies share cost time otherwise.
+implemented rule is a guess. **`CiBaselinesGcStrategy` (qits-3013) is excluded too but is not a
+stub**: its rule is final — nothing of `ci-baselines` is ever deleted — so it never refuses (rows are
+its normal state, and a refusal every run would read as a fault) and its plan retains the type's
+whole census set, which keeps a baseline's blob even when another type releases the same bytes.
+Never give it a window or an engine: a collected baseline is a released tag whose QA build can no
+longer be reproduced. A few things the strategies share cost time otherwise.
 
 - **All of them are `@Singleton`, not `@ApplicationScoped`, and the reason is the report.** `GcPlanner`
   names a strategy by its class's simple name, and a normal-scoped bean would answer that through its
@@ -933,15 +945,16 @@ wires stay open with the gate off.
 
 ### The story catalogue
 
-Nineteen classes under `service/src/test/java/eu/wohlben/qits/stories/`, plus the two
+Twenty-one classes under `service/src/test/java/eu/wohlben/qits/stories/`, plus the two
 `authentication` stories in `TokenValidationBootstrapIT` — which are the only ones with a
 `@TestProfile` of their own (the mock idp with the rollout gate on). Everything else shares
 `PackagedProcessIT.TargetDirState`, so the whole catalogue plus `PackagedProcessIT` costs **two**
 launched processes.
 
-**Seven categories, each named after the repository row it addresses** — `npm`, `maven`, `daemons`,
+**Eight categories, each named after the repository row it addresses** — `npm`, `maven`, `daemons`,
 `docs`, `qits` (the OCI registry; the category is the repository name, not the protocol), and the
-two CI media planes `ci-screenshots` and `ci-videos`. Every category is the same two-link chain:
+two CI media planes `ci-screenshots` and `ci-videos`, and `ci-baselines` (qits-3013). Every
+category is the same two-link chain:
 
 | | publish | consume |
 |---|---|---|
@@ -952,6 +965,7 @@ two CI media planes `ci-screenshots` and `ci-videos`. Every category is the same
 | `qits` | `OciPushIT` | `OciPullIT` |
 | `ci-screenshots` | `ScreenshotPublishIT` | `ScreenshotFetchIT` |
 | `ci-videos` | `VideoPublishIT` | `VideoFetchIT` |
+| `ci-baselines` | `BaselinePublishIT` | `BaselineFetchIT` |
 
 - **There are no browser stories.** The `*ExploreIT` stories drove the embedded SPA. The SPA went
   in qits-3045 (the UI is qits-landing-app), and the explore stories went with it.
@@ -1047,6 +1061,10 @@ where its traffic actually is:
   why an open surface is safe, that a filter matching nothing is still an answer) — and the edge is
   asserted in `@AfterAll` instead. `(qits-net trust)` used to ride inside an edge label in
   `TokenValidationBootstrapIT`; a posture is a reason, not an observation, so it is a note now.
+- **`ci-baselines` has a producer** (qits-3013) — the qits CLI's `artifacts baselines push`/`pull`
+  for qits-landing-app — unlike the two media categories below. Its stories are the shape that
+  client speaks: post with `git.repository.name` and `qits.path`, an unchanged file answering
+  `existing: true`, a lookup by path and a download by digest.
 - **The fingerprint rule for `Commands` templates: programs and URLs are `{}` ARGUMENTS, never
   spelled into the template.** A story writes `commands.run("{} publish --registry {}", Cli.npm(),
   target.npmRegistry())`. The display line then shows the real program and the real URL while the
@@ -1198,7 +1216,7 @@ the new store up either way, and the next release publishes clean.
   - **It is deliberately *above* `qits.artifacts.oci.max-layer-size`, not equal to it.** Equal values
     make the wire 413 preempt the application 413, and the client gets an empty body and a reset
     connection instead of the OCI error envelope. It must also never drop below 64M, or `ci-videos`
-    breaks silently.
+    and `ci-baselines` (both capped at 64M) break silently.
 - **`quarkus.vertx.worker-pool-size=40` is sized for BLOB DOWNLOADS, not for request concurrency.**
   Serving a blob pulls its chunks on the calling worker thread (`BlobSender`, in the
   qits-registries common jar) where `sendFile` handed a file region to Netty and released the thread
@@ -1240,10 +1258,12 @@ the new store up either way, and the next release publishes clean.
   clean-at-start, the disabled dev services, the zero test port and the closed-port pin urls. The
   datasource itself is not in it — it cannot be, because the port is chosen at run time.
 - `OpenApiSchemaExportTest` writes `docs/openapi.yml` from `/artifacts/q/openapi`
-  (`./mvnw -pl service test -Dtest=OpenApiSchemaExportTest`). **`paths: {}` is correct output here**:
-  every artifacts operation carries `@Operation(hidden = true)`, as in the monorepo's own document,
-  and the wire routes are Vert.x, so they appear in no OpenAPI document at all. Committed anyway so
-  unhiding an operation shows up as a diff.
+  (`./mvnw -pl service test -Dtest=OpenApiSchemaExportTest`). An operation a golden master records
+  must be named there under its operationId (`GoldenMasterRecordingTest` checks it): the explorer
+  listings since qits-2316, and the blob doors `uploadBlob`, `getBlob` and `headBlob` since qits-3013
+  (the HEAD is a declared `@HEAD` method, not the implicit HEAD-of-GET, which no document names).
+  The Vert.x wire routes are in `META-INF/openapi.yaml` instead. Committed so unhiding an operation
+  shows up as a diff.
 - A `Failed to start quarkus` / `Port already bound: 8081` failure is the known flake
   (`migration-plan.md` §9 item 14) — `@QuarkusTest` restarts racing for the test port. Re-run first.
 - **The blob store no longer has a closed `RepositoryType` enum, and adding a type is still not a

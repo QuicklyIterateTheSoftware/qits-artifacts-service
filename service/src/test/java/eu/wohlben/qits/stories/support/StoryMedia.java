@@ -99,6 +99,18 @@ public final class StoryMedia {
     return headers;
   }
 
+  /**
+   * The complete required-key header set for a {@code ci-baselines} upload (qits-3013): the
+   * repository the baseline belongs to and its path in that repository's tree — the pair the
+   * consumer's checked-in index resolves to a digest.
+   */
+  public static Map<String, String> baselineHeaders(String repository, String path) {
+    Map<String, String> headers = new LinkedHashMap<>();
+    headers.put("X-Artifacts-Meta-git.repository.name", repository);
+    headers.put("X-Artifacts-Meta-qits.path", path);
+    return headers;
+  }
+
   private static Map<String, String> metadata(
       String branch, String commit, String flow, String flowHash, String display,
       String diffHash) {
