@@ -138,7 +138,7 @@
         <qits.docs-service-pacts-qits-artifacts-service.version>2026.1010.143012</qits.docs-service-pacts-qits-artifacts-service.version>
         <qits.ci-service-pacts-qits-artifacts-service.version>2026.1205.42155</qits.ci-service-pacts-qits-artifacts-service.version>
         <qits.bootstrap-cli-pacts-qits-artifacts-service.version>2026.1023.225504</qits.bootstrap-cli-pacts-qits-artifacts-service.version>
-        <qits.maintenance-service-pacts-qits-artifacts-service.version>2026.1204.145537</qits.maintenance-service-pacts-qits-artifacts-service.version>
+        <qits.maintenance-service-pacts-qits-artifacts-service.version>2026.1207.5356</qits.maintenance-service-pacts-qits-artifacts-service.version>
         <qits.orchestrator-service-pacts-qits-artifacts-service.version>2026.1123.72319</qits.orchestrator-service-pacts-qits-artifacts-service.version>
         <qits.platform-access-monorepo-pacts-qits-artifacts-service.version>2026.1113.220814</qits.platform-access-monorepo-pacts-qits-artifacts-service.version>
         <qits.deployments-service-pacts-qits-artifacts-service.version>2026.1107.180656</qits.deployments-service-pacts-qits-artifacts-service.version>
