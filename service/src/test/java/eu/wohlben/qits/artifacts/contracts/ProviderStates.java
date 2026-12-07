@@ -1361,8 +1361,11 @@ public class ProviderStates {
               // The registries' tables live in the same persistence unit as the daemon rows.
               var entityManager = daemonBinaries.getEntityManager();
               entityManager
-                  .createNativeQuery("delete from release_origin where package_name = ?1")
+                  .createNativeQuery(
+                      "delete from release_origin where package_name in (?1, ?2, ?3)")
                   .setParameter(1, ORIGIN_PACKAGE)
+                  .setParameter(2, PURGE_SITE)
+                  .setParameter(3, MAVEN_GROUP + ":" + PURGE_ARTIFACT)
                   .executeUpdate();
               String group = MAVEN_GROUP.replace('.', '/') + "/";
               entityManager
@@ -2109,10 +2112,16 @@ public class ProviderStates {
 
   /**
    * A retired application's packages, published as its release pipeline publishes them: its
-   * contract docs site and its golden-masters pom. The purge takes both, and the recorded answer
-   * names exactly those two — every other state's rows are on names no purge rule matches.
+   * contract docs site and its golden-masters pom, each with the release record qits-ci's {@code
+   * SoftwareRelease} leaves naming {@link #PURGE_REPOSITORY} as the publisher. The purge takes a
+   * version only when its recorded publisher is a repository the request names (qits-3406), so the
+   * records are what make both go; the recorded answer names exactly those two — every other
+   * state's rows are on names no purge rule matches.
    */
   private Setup anApplicationWithPublishedArtifacts() {
+    releaseOrigins.record("docs", PURGE_SITE, DOCS_VERSION, null, PURGE_REPOSITORY);
+    releaseOrigins.record(
+        "maven", MAVEN_GROUP + ":" + PURGE_ARTIFACT, MAVEN_VERSION, null, PURGE_REPOSITORY);
     publishDocs(PURGE_SITE, DOCS_VERSION, DOCS_BUNDLE, DOCS_BRANCH);
     expect(
         201,
