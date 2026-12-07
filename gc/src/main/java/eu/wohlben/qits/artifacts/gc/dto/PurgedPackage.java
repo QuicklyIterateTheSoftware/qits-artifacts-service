@@ -3,7 +3,8 @@ package eu.wohlben.qits.artifacts.gc.dto;
 import java.util.List;
 
 /**
- * One package an application purge removed, and every version of it (qits-1941).
+ * One package an application purge removed something of, and exactly the versions it removed
+ * (qits-1941; since qits-3406 a package another repository also publishes keeps that one's).
  *
  * @param type {@code docs}, {@code maven}, {@code npm}, {@code oci} or {@code sbom}
  * @param repository the store's repository row the package lived in ({@code docs}, {@code

@@ -726,14 +726,23 @@ Two things are npm's alone, and the plan is explicit that docker needs neither:
   row cleaned inside the funnel cannot be forgotten by a caller.
 
 **`POST /applications/{application}/purge` is a decommission, not a sweep (qits-1941).**
-`gc/ApplicationPurge` removes everything a retired application and the repositories the body names
-published — docs sites, maven artifacts (golden masters and pacts on both sides included), npm
-packages, the image and their SBOMs — through the same per-type collection doors the adapters use,
-and asks no pin, belt or grace: retiring the application is the decision. There is no ownership
-column, so every match is an **equality on a naming convention** and never a prefix
-(`qits-system` is a prefix of other repositories); the class javadoc is the rule table. It leaves
-blobs to `BlobSweep`, is idempotent (a second call answers `removed: []`), and is `qits:system`
-only. `ApplicationPurgeTest` pins the matching against look-alike names.
+`gc/ApplicationPurge` removes what the repositories the body names published — docs sites, maven
+artifacts (golden masters and pacts), npm packages, the image and their SBOMs — through the same
+per-type collection doors the adapters use, and asks no pin, belt or grace: retiring the application
+is the decision. A package **name** only makes a candidate: an **equality on a naming convention**,
+never a prefix (`qits-system` is a prefix of other repositories). **Each candidate version goes only
+when its recorded publisher is a named repository (qits-3406)** — `release_origin`'s
+`repository_name` for that `(type, name, version)`, and for docs the version's own
+`git.repository.name` metadata first. Names are not owned: qits-githost-goservice publishes
+`qits-githost-golden-masters` after qits-githost-service retired, and the name-only rule took every
+version of it. A version with no recorded publisher stays and is logged at WARN; a request naming no
+repository removes nothing; a `<consumer>-pacts-<R>` artifact is the consumer's and stays when only
+`R` is named. Partial removals keep the package whole: npm drops only the dist-tags naming a removed
+version, maven keeps `maven-metadata.xml` until the artifact's last version goes, and an image with a
+surviving tag loses only the manifests the removed tags alone named. The class javadoc is the rule
+table. It leaves blobs to `BlobSweep`, is idempotent (a second call answers `removed: []`), and is
+`qits:system` only. `ApplicationPurgeTest` pins the matching against look-alike names and two
+publishers of one name per type.
 
 No strategy is left whose whole rule is "nothing dies" — `maven-packages` was the last, and the
 settlement priced it with every other own type.

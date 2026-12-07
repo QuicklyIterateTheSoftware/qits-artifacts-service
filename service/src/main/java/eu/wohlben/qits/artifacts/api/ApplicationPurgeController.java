@@ -21,8 +21,11 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
 
 /**
- * The decommission door: everything a retired application and its repositories published, removed
- * from every store type (qits-1941). See {@link ApplicationPurge} for what matches and why.
+ * The decommission door: what a retired application's repositories published, removed from every
+ * store type (qits-1941). The application and the repositories name the candidate packages; a
+ * version goes only when its recorded publisher is one of the repositories the body names, so a
+ * live repository publishing under the same name keeps its versions (qits-3406). See {@link
+ * ApplicationPurge} for what matches and why.
  *
  * <p><b>The platform's alone.</b> {@code qits:system} and nothing else, like the GC sweeps: it
  * deletes published packages outright, past every pin and grace a sweep honours, so no person and
@@ -37,13 +40,13 @@ public class ApplicationPurgeController {
   @Inject ObjectMapper objectMapper;
 
   /**
-   * Removes every package of the application and of the repositories the body names, and answers
-   * what went. Idempotent: a second call answers an empty {@code removed}.
+   * Removes every candidate version a repository the body names published, and answers what went.
+   * Idempotent: a second call answers an empty {@code removed}.
    *
-   * <p>The body is taken raw, as the sweeps take theirs, so a call with no body and no {@code
-   * Content-Type} is the plain "the application alone" call. Malformed JSON is a 400 rather than a
-   * purge of the application alone: a caller that meant to name repositories must not be answered
-   * with a run that left theirs standing.
+   * <p>The body is taken raw, as the sweeps take theirs. A call with no body, or naming no
+   * repository, removes nothing and answers an empty {@code removed} (qits-3406): only a named
+   * repository's publish records attribute a version. Malformed JSON is a 400 rather than that
+   * empty answer: a caller that meant to name repositories must not be told nothing was there.
    */
   @POST
   @Path("/{application}/purge")
