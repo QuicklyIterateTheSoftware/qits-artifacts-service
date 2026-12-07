@@ -64,6 +64,9 @@ class IdpTokenMintPactTest {
       String basic = idp().params(mint().state()).get("authorization").substring("Basic ".length());
       String[] pair =
           new String(Base64.getDecoder().decode(basic), StandardCharsets.UTF_8).split(":", 2);
+      // qits-ingress-core's IdpCalls at the same mock, as the client the introspection states
+      // name (IngressIdpPactTest, qits-3260). The gate stays off: no certificate here.
+      String[] introspector = IngressIdpPactTest.introspector();
       return Map.of(
           "quarkus.oidc-client.qits.client-enabled",
           "true",
@@ -72,7 +75,17 @@ class IdpTokenMintPactTest {
           "quarkus.oidc-client.qits.client-id",
           pair[0],
           "quarkus.oidc-client.qits.credentials.secret",
-          pair[1]);
+          pair[1],
+          "qits.ingress.idp.url",
+          "http://127.0.0.1:" + port() + "/idp",
+          "qits.ingress.idp.issuer",
+          "http://127.0.0.1:" + port(),
+          "qits.ingress.idp.client-id",
+          introspector[0],
+          "qits.ingress.idp.client-secret",
+          introspector[1],
+          "qits.ingress.idp.retry-window",
+          "0s");
     }
   }
 

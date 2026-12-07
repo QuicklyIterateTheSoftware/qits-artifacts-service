@@ -195,8 +195,11 @@ RUN chmod +x /work/qits-artifacts
 # deployment, and this image refuses to start until one supplies it.
 
 # One port for all of it — /artifacts/api/** (JAX-RS), /artifacts/q/** (openapi, swagger-ui) and the
-# five raw Vert.x route stacks are one process, not several listeners.
-EXPOSE 8080
+# five raw Vert.x route stacks are one process, not several listeners. 443 is the same process too,
+# served only with `tls: wildcard` (qits-3260, the README's "Direct ingress"). uid 1001 binds it with
+# no capability: Docker sets net.ipv4.ip_unprivileged_port_start=0 in every container with its own
+# network namespace, swarm tasks included.
+EXPOSE 8080 443
 USER 1001
 
 # Quarkus binds 127.0.0.1 outside dev mode, which inside a container means nothing can reach it —

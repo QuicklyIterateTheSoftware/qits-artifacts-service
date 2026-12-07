@@ -77,6 +77,11 @@
              metrics reach qits-observability at its edge host. Published by
              qits-integrations-quarkus, like qits-http-core above. -->
         <qits.telemetry-core.version>2026.1106.507</qits.telemetry-core.version>
+        <!-- qits-ingress-core (qits-3260): TLS on 443 from the deployer's certificate (`tls:
+             wildcard`), the gate the edge ran in front of this service, the docker /token realm,
+             the session gate and CORS. Off until the deployer hands over the certificate; the
+             library decides that at run time. -->
+        <qits.ingress-core.version>2026.1207.142809</qits.ingress-core.version>
         <!-- The event bus client (qits-2990): the durable SoftwareRelease listener that records each
              released version's release request (bus/SoftwareReleaseOriginListener). It owns its own
              `eventstream` datasource and Flyway lineage, declared in .config/qits/deployments.yml.
@@ -305,6 +310,12 @@
                 <groupId>eu.wohlben.qits</groupId>
                 <artifactId>qits-telemetry-core</artifactId>
                 <version>${qits.telemetry-core.version}</version>
+            </dependency>
+            <dependency>
+                <!-- Direct ingress (qits-3260). Compile scope in `service` only. -->
+                <groupId>eu.wohlben.qits</groupId>
+                <artifactId>qits-ingress-core</artifactId>
+                <version>${qits.ingress-core.version}</version>
             </dependency>
             <dependency>
                 <groupId>${project.groupId}</groupId>

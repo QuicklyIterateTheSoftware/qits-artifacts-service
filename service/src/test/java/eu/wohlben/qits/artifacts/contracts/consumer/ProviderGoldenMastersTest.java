@@ -138,7 +138,8 @@ class ProviderGoldenMastersTest {
         assertFalse(row.consumes().isEmpty(), row.description());
       }
     }
-    assertEquals(10, ConsumerContract.ROWS.size());
+    // Ten rows, and five for the direct-ingress gate (qits-3260).
+    assertEquals(15, ConsumerContract.ROWS.size());
   }
 
   /**

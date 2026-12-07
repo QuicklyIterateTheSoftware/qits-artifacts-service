@@ -1968,6 +1968,68 @@ answer aborts the whole GC run instead of falling back.
 Both live in `gc/` with the process that needs them — the `artifacts` library dials nothing at all,
 which is the domain-blindness the module split gave back.
 
+## Direct ingress (qits-3260)
+
+`registry.qits.<domain>` is served by the private edge today. With `qits-ingress-core` the service
+can take its callers itself, and the edge can leave. Two switches, one release each:
+
+| `deployments.yml` | What happens |
+| --- | --- |
+| no `tls` key | As behind the edge: plain HTTP on 8080, no gate. The edge does TLS, credentials, the docker realm, the browser session and CORS. |
+| `tls: wildcard` (now) | The deployer hands over the platform certificate and sets `QITS_TLS_CERT_FILE`, `QITS_TLS_KEY_FILE` and `QITS_SERVED_HOSTS`. The library then turns on, at run time: TLS on 443 (`certificate_reload: restart`, since a swarm secret never changes in a running task), the gate on 443 and 8080, the docker `/token` realm, the session gate on its paths, CORS, 421 for a TLS request to another name, and a 5 s shutdown delay. The edge still owns the name and proxies to 8080 with a bearer, which the gate accepts. |
+| `tls: wildcard` and `ingress: direct` | The cutover: qits-dns points the name at the service. Nothing changes inside the service. Release it alone, outside a build window. |
+
+**What the gate accepts** is what the edge accepts: `Bearer <JWT>` with audience `qits-platform`,
+`Bearer qits_tok_…` or Basic with a `qits_tok_…` password (introspected at idp with this service's
+own idp client), `Basic oauth2:<JWT>`, and `Basic <client id>:<secret>` (spent at idp). Whatever the
+caller sent, the routes see `Authorization: Bearer <JWT>`, so `PublishGuard` and `@RolesAllowed`
+judge as before. Without a credential only `/artifacts/q/health/*` answers. A refusal is 401 with
+`WWW-Authenticate: Bearer realm="https://registry.qits.<domain>/token",service="…"`, then `Basic`.
+If idp cannot be reached, the answer is 503, not 401.
+
+**No anonymous path.** Every caller reaches this service through the edge today, and the edge gates
+every method on `registry`, reads included: no deployment sets
+`QITS_EDGE_AUTH_ANONYMOUS_READ_APPS`.
+
+**Session paths**, what a browser reads with the `qits-session` cookie alone:
+`/artifacts/q/swagger-ui`, `/artifacts/q/openapi`, and `/artifacts/docs/*` (the landing app's docs
+reader shows a page's images from there with an `<img>`). The edge let a session through on every
+path; a browser now gets 401 on any other path, which nothing in the landing app uses. A session
+opens no publish: `PublishGuard` refuses a write without a bearer.
+
+**The two token endpoints.** The library's realm is `/token`; the gate names it in every challenge.
+This service's own `/artifacts/token` (the relay for a client that dials `dev-qits-artifacts:8080`)
+stays. With the gate on, a Basic credential sent there arrives as a bearer, as it does through the
+edge today, so it is useful only with the gate off.
+
+**What the native image resolves.** A native image reads `application.properties` and the
+`META-INF/microprofile-config.properties` files at ordinal 0 ("Runtime Values"), the JVM build at
+250 and 100. A line there for one of the library's keys (`quarkus.http.ssl-port`,
+`quarkus.http.tls-configuration-name`, `qits.ingress.auth.enabled`, `cors.enabled`, `hosts`,
+`shutdown.delay`) can hold in every test and still not ship. `NativeConfigResolutionTest` resolves
+the configuration the way the native image does, with the deployer's variables, and fails on such a
+line.
+
+**Every caller is proven through the gate**, on 8080 and 443 (`ingress/IngressCallersTest`), in
+the credential form its code sends:
+
+| Caller | Credential | What the test does |
+| --- | --- | --- |
+| A CI run (Maven, npm, Go, buildkit's tarball `ADD`) | `Bearer qits_tok_…`; Basic `<subject>:qits_tok_…` | deploys a pom, reads it back |
+| A CI run (buildkit image push and pull) | docker login `token:qits_tok_…` at `/token`, then the issued bearer | uploads a blob (the body passes the gate), reads it with `HEAD` |
+| An image build, dockerd | Basic `<client id>:<secret>` (spent at idp) | reads a pom |
+| The services (ci, orchestrator, maintenance, deployments, docs, containers, bootstrap) | `qits:system` JWT | reads Maven, the repositories, the docs catalog, a manifest |
+| The `qits` CLI | `Bearer qits_tok_…` | reads the repositories |
+| The landing app | a person's JWT from the landing origin | preflight and read, with CORS |
+| A signed-in browser | `qits-session` cookie | swagger-ui, the API document, a docs file; the API itself and a publish stay refused |
+| The deployer's probe | none | `/artifacts/q/health/ready`; everything else is 401 |
+
+The gate's idp calls are in the idp pact (`ConsumerContract`, rows triggered by
+`qits-ingress-core's gate`), made by the library's own `IdpCalls` in `IngressIdpPactTest`.
+
+**Revert:** delete `tls: wildcard`, or set `QITS_INGRESS_TLS_ENABLED=false` with `qits deployments
+settings set` to keep the certificate and turn the service's own TLS and gate off on the next deploy.
+
 ## Config
 
 Defaults ship from each jar's `META-INF/microprofile-config.properties` (ordinal 100); the consuming

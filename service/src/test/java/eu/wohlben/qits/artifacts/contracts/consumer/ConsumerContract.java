@@ -3,6 +3,7 @@ package eu.wohlben.qits.artifacts.contracts.consumer;
 import au.com.dius.pact.consumer.dsl.HttpRequestBuilder;
 import au.com.dius.pact.consumer.dsl.Matchers;
 import au.com.dius.pact.consumer.dsl.PactBuilder;
+import au.com.dius.pact.consumer.dsl.PactDslJsonBody;
 import au.com.dius.pact.core.model.PactSpecVersion;
 import au.com.dius.pact.core.model.V4Pact;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -79,6 +80,15 @@ public final class ConsumerContract {
     /** A call made when the application observes {@code event}, not on a request. */
     public static Trigger event(String event) {
       return new Trigger("event", ProviderGoldenMasters.CONSUMER, "event", event);
+    }
+
+    /**
+     * A call a library makes on this service's behalf, named in words: qits-ingress-core's gate
+     * (qits-3260), on whatever request carries the credential. The form qits-mirror-service and
+     * qits-events-service write.
+     */
+    public static Trigger call(String call) {
+      return new Trigger("call", ProviderGoldenMasters.CONSUMER, "call", call);
     }
 
     public Map<String, String> reference() {
@@ -234,6 +244,38 @@ public final class ConsumerContract {
                   "grant_type=client_credentials&audience=qits-platform",
                   "application/x-www-form-urlencoded");
 
+  /**
+   * What qits-ingress-core's {@code IdpCalls} sends idp's token and session introspection: this
+   * service's own client as Basic, and the value asked about as {@code {"token": …}}. {@code param}
+   * names the provider state's value: {@code token} or {@code sessionToken}.
+   */
+  private static Request introspection(String param) {
+    return (request, params) ->
+        request
+            .header(
+                "Authorization",
+                Matchers.fromProviderState("${authorization}", params.get("authorization")))
+            .header("Content-Type", "application/json")
+            .body(
+                new PactDslJsonBody()
+                    .valueFromProviderState("token", "${" + param + "}", params.get(param)));
+  }
+
+  /** The direct-ingress gate's calls (qits-ingress-core, qits-3260), only with tls: wildcard. */
+  static final Trigger GATE_GRANT =
+      Trigger.call("qits-ingress-core's gate (a Basic client id and secret)");
+
+  static final Trigger GATE_TOKEN = Trigger.call("qits-ingress-core's gate (a qits_tok_ value)");
+
+  static final Trigger GATE_DELETED_TOKEN =
+      Trigger.call("qits-ingress-core's gate (a deleted qits_tok_ value)");
+
+  static final Trigger SESSION_GATE =
+      Trigger.call("qits-ingress-core's session gate (a session cookie)");
+
+  static final Trigger SESSION_GATE_UNKNOWN =
+      Trigger.call("qits-ingress-core's session gate (an unknown cookie)");
+
   /** The qits-idp state that records the client-credentials mint of a service client. */
   static final String A_SERVICE_CLIENT_CALLING_ITS_PEERS = "a service client calling its peers";
 
@@ -354,6 +396,60 @@ public final class ConsumerContract {
               "issueToken",
               List.of(),
               IDP_TOKEN_REQUEST,
+              null,
+              "$"),
+          // The direct-ingress gate (qits-ingress-core, qits-3260), made only with tls: wildcard.
+          // IngressIdpPactTest runs these rows with the library's own IdpCalls. The gate's key read
+          // is the tenant's discovery and JWKS rows above: the same two requests.
+          //
+          // A caller's Basic client id and secret, spent as it came: the request the relay sends.
+          new Row(
+              IDP,
+              GATE_GRANT,
+              "a service client with the system role",
+              "issueToken",
+              List.of("$.access_token"),
+              IDP_TOKEN_REQUEST,
+              null,
+              "$"),
+          // A qits_tok_ value (a CI run's, the qits CLI's), asked about with this service's client.
+          new Row(
+              IDP,
+              GATE_TOKEN,
+              "a commissioned token",
+              "introspectToken",
+              List.of("$.accessToken", "$.expiresIn"),
+              introspection("token"),
+              null,
+              "$"),
+          // idp's refusal of a deleted token: only the status is read.
+          new Row(
+              IDP,
+              GATE_DELETED_TOKEN,
+              "a commissioned token that was deleted",
+              "introspectToken",
+              List.of(),
+              introspection("token"),
+              null,
+              "$"),
+          // A browser's qits-session cookie on a session path (swagger-ui, the docs files).
+          new Row(
+              IDP,
+              SESSION_GATE,
+              "a signed-in person",
+              "introspectSession",
+              List.of("$.userId", "$.expiresAt"),
+              introspection("sessionToken"),
+              null,
+              "$"),
+          // idp's answer for a session it does not know: only the status is read.
+          new Row(
+              IDP,
+              SESSION_GATE_UNKNOWN,
+              "no session with the given token",
+              "introspectSession",
+              List.of(),
+              introspection("sessionToken"),
               null,
               "$"));
 

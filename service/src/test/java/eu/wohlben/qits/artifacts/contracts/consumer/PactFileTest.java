@@ -106,8 +106,14 @@ class PactFileTest {
       assertEquals(provider.repository(), call.path("app").asText(), description);
       JsonNode trigger = references.path("qits-trigger");
       String kind = trigger.path("kind").asText();
-      assertTrue(List.of("operation", "event").contains(kind), description + ": kind " + kind);
-      String key = "operation".equals(kind) ? "operationId" : "event";
+      assertTrue(
+          List.of("operation", "event", "call").contains(kind), description + ": kind " + kind);
+      String key =
+          switch (kind) {
+            case "operation" -> "operationId";
+            case "event" -> "event";
+            default -> "call";
+          };
       strings(description, trigger, "kind", "app", key);
       assertEquals(ProviderGoldenMasters.CONSUMER, trigger.path("app").asText(), description);
       assertTrue(
