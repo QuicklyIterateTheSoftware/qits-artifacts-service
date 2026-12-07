@@ -1279,7 +1279,7 @@ class GoldenMasterRecordingTest {
               "Authorization",
               interaction.path().endsWith("/sweep") || interaction.path().endsWith("/purge")
                   ? SuiteBearers.platform()
-                  : SuiteBearers.ciRunOnly(interaction.method(), interaction.path())
+                  : "POST".equals(interaction.method()) && interaction.path().endsWith("/blobs")
                       ? SuiteBearers.ciRun()
                       : SuiteBearers.operator());
     }
