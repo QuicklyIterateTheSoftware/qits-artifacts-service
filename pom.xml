@@ -81,13 +81,13 @@
              wildcard`), the gate the edge ran in front of this service, the docker /token realm,
              the session gate and CORS. Off until the deployer hands over the certificate; the
              library decides that at run time. -->
-        <qits.ingress-core.version>2026.1207.142809</qits.ingress-core.version>
+        <qits.ingress-core.version>2026.1207.153532</qits.ingress-core.version>
         <!-- The event bus client (qits-2990): the durable SoftwareRelease listener that records each
              released version's release request (bus/SoftwareReleaseOriginListener). It owns its own
              `eventstream` datasource and Flyway lineage, declared in .config/qits/deployments.yml.
              qits-eventstream-contracts, its pact kit (EventstreamPactTest, test scope), always
              rides the same version. -->
-        <qits.eventstream.version>2026.1204.140914</qits.eventstream.version>
+        <qits.eventstream.version>2026.1207.83810</qits.eventstream.version>
         <!-- The two shared libraries the byte plane was carved into. Published from their own
              repositories (libs/qits-blobstore, libs/qits-registries) and consumed here like any
              other artifact.
@@ -143,20 +143,20 @@
         <qits.docs-service-pacts-qits-artifacts-service.version>2026.1010.143012</qits.docs-service-pacts-qits-artifacts-service.version>
         <qits.ci-service-pacts-qits-artifacts-service.version>2026.1205.42155</qits.ci-service-pacts-qits-artifacts-service.version>
         <qits.bootstrap-cli-pacts-qits-artifacts-service.version>2026.1023.225504</qits.bootstrap-cli-pacts-qits-artifacts-service.version>
-        <qits.maintenance-service-pacts-qits-artifacts-service.version>2026.1207.5356</qits.maintenance-service-pacts-qits-artifacts-service.version>
+        <qits.maintenance-service-pacts-qits-artifacts-service.version>2026.1207.84351</qits.maintenance-service-pacts-qits-artifacts-service.version>
         <qits.orchestrator-service-pacts-qits-artifacts-service.version>2026.1123.72319</qits.orchestrator-service-pacts-qits-artifacts-service.version>
-        <qits.platform-access-monorepo-pacts-qits-artifacts-service.version>2026.1113.220814</qits.platform-access-monorepo-pacts-qits-artifacts-service.version>
+        <qits.platform-access-monorepo-pacts-qits-artifacts-service.version>2026.1207.100558</qits.platform-access-monorepo-pacts-qits-artifacts-service.version>
         <qits.deployments-service-pacts-qits-artifacts-service.version>2026.1107.180656</qits.deployments-service-pacts-qits-artifacts-service.version>
-        <qits.landing-app-pacts-qits-artifacts-service.version>2026.1204.65943</qits.landing-app-pacts-qits-artifacts-service.version>
+        <qits.landing-app-pacts-qits-artifacts-service.version>2026.1207.110853</qits.landing-app-pacts-qits-artifacts-service.version>
         <!-- THE PROVIDERS' GOLDEN MASTERS this service's OWN consumer pacts read (contracts/consumer,
              qits-1149): what each pin source and the idp record for their provider states. Test
              scope, read off the classpath by ProviderGoldenMasters. Moved by qits-maintenance like
              every other pin; do not hand-edit them to chase a release. -->
-        <qits.deployments-golden-masters.version>2026.1207.31644</qits.deployments-golden-masters.version>
-        <qits.ci-golden-masters.version>2026.1119.60052</qits.ci-golden-masters.version>
-        <qits.maintenance-golden-masters.version>2026.1204.145537</qits.maintenance-golden-masters.version>
+        <qits.deployments-golden-masters.version>2026.1207.132712</qits.deployments-golden-masters.version>
+        <qits.ci-golden-masters.version>2026.1207.95501</qits.ci-golden-masters.version>
+        <qits.maintenance-golden-masters.version>2026.1207.134310</qits.maintenance-golden-masters.version>
         <qits.workspaces-golden-masters.version>2026.1126.230805</qits.workspaces-golden-masters.version>
-        <qits.projects-golden-masters.version>2026.1206.233755</qits.projects-golden-masters.version>
+        <qits.projects-golden-masters.version>2026.1207.122702</qits.projects-golden-masters.version>
         <qits.idp-golden-masters.version>2026.1202.215958</qits.idp-golden-masters.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <maven.compiler.release>25</maven.compiler.release>
