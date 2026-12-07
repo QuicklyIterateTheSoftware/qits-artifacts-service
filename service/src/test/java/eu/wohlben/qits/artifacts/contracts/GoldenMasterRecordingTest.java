@@ -790,6 +790,19 @@ class GoldenMasterRecordingTest {
                   op(ProviderStates.A_SCOPED_NPM_PACKAGE_WITH_AN_SBOM, "getSbom", "GET", SBOM, 200)
                       .headers("Content-Type", "Docker-Content-Digest", "ETag")
                       .build()),
+              // --- a go module's SBOM (qits-3302): addressed by its bare declared name and calver,
+              // a cyclonedx-gomod-shaped document — what qits-maintenance-service reads for go
+              List.of(
+                  op(
+                          ProviderStates.A_GO_MODULE_WITH_AN_SBOM,
+                          "listSbomVersions",
+                          "GET",
+                          "/artifacts/sboms/{packageType}/{packageName}",
+                          200)
+                      .build(),
+                  op(ProviderStates.A_GO_MODULE_WITH_AN_SBOM, "getSbom", "GET", SBOM, 200)
+                      .headers("Content-Type", "Docker-Content-Digest", "ETag")
+                      .build()),
               // --- the release origins (qits-2990): which release request made each recorded
               // version of one package
               List.of(

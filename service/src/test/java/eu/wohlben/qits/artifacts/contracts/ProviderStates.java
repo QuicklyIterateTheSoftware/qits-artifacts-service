@@ -167,6 +167,9 @@ public class ProviderStates {
   // the newer carrying both dist-tags, and an SBOM published for the newer one only.
   public static final String A_SCOPED_NPM_PACKAGE_WITH_AN_SBOM =
       "a scoped npm package with an sbom on one of two versions";
+  // qits-3302: qits-maintenance-service's go SBOM read (qits-3216) — a go module's declared name
+  // with a cyclonedx-gomod-shaped document published at a calver version.
+  public static final String A_GO_MODULE_WITH_AN_SBOM = "a go module with an sbom";
   // qits-2328: qits-landing-app's artifacts docs site page — one site two releases published, the
   // older one read since and the newer one never.
   public static final String A_DOCS_SITE_PUBLISHED_BY_TWO_RELEASES =
@@ -1065,6 +1068,52 @@ public class ProviderStates {
               "\"name\":\"contract-artifact\",\"version\":\"2100.1.0\"",
               "\"name\":\"" + NPM_SCOPED_PACKAGE + "\",\"version\":\"" + NPM_PAGE_NEWER_VERSION + "\"");
 
+  /** The sbom wire's {@code packageType} for a go module. */
+  static final String GO_SBOM_TYPE = "go";
+
+  /**
+   * The declared name {@link #aGoModuleWithAnSbom} publishes its SBOM under: bare, as a go
+   * repository's {@code .config/qits/} declares it — the platform adds the {@code qits.wohlben.eu/}
+   * module prefix, which only the document's purls carry.
+   */
+  static final String GO_SBOM_NAME = "contract-module";
+
+  /** The calver {@link #aGoModuleWithAnSbom} publishes at; its go version is {@link #GO_VERSION}. */
+  static final String GO_SBOM_VERSION = "2100.101.10101";
+
+  /** The root's purl: the module path at its go version, as cyclonedx-gomod writes it. */
+  private static final String GO_SBOM_ROOT =
+      "pkg:golang/qits.wohlben.eu/" + GO_SBOM_NAME + "@v0.21000101.10101?type=module";
+
+  private static final String GO_SBOM_LIBRARY =
+      "pkg:golang/qits.wohlben.eu/contract-golib@v0.21000101.10000?type=module";
+  private static final String GO_SBOM_THIRD_PARTY =
+      "pkg:golang/github.com/google/uuid@v1.6.0?type=module";
+
+  /**
+   * A cyclonedx-gomod-shaped CycloneDX 1.6 document (qits-3302): the module as the root
+   * component, one internal and one third-party module required, each named by its module path
+   * and versioned with its go version, purls of {@code pkg:golang/<module>@<version>?type=module},
+   * and the dependency graph.
+   */
+  static final String GO_SBOM_DOCUMENT =
+      "{\"bomFormat\":\"CycloneDX\",\"specVersion\":\"1.6\",\"version\":1,"
+          + "\"metadata\":{\"component\":{\"bom-ref\":\"" + GO_SBOM_ROOT + "\","
+          + "\"type\":\"application\",\"name\":\"qits.wohlben.eu/" + GO_SBOM_NAME + "\","
+          + "\"version\":\"v0.21000101.10101\",\"purl\":\"" + GO_SBOM_ROOT + "\"}},"
+          + "\"components\":["
+          + "{\"bom-ref\":\"" + GO_SBOM_LIBRARY + "\",\"type\":\"library\","
+          + "\"name\":\"qits.wohlben.eu/contract-golib\",\"version\":\"v0.21000101.10000\","
+          + "\"scope\":\"required\",\"purl\":\"" + GO_SBOM_LIBRARY + "\"},"
+          + "{\"bom-ref\":\"" + GO_SBOM_THIRD_PARTY + "\",\"type\":\"library\","
+          + "\"name\":\"github.com/google/uuid\",\"version\":\"v1.6.0\","
+          + "\"scope\":\"required\",\"purl\":\"" + GO_SBOM_THIRD_PARTY + "\"}],"
+          + "\"dependencies\":["
+          + "{\"ref\":\"" + GO_SBOM_ROOT + "\",\"dependsOn\":[\"" + GO_SBOM_LIBRARY + "\"]},"
+          + "{\"ref\":\"" + GO_SBOM_LIBRARY + "\",\"dependsOn\":[\"" + GO_SBOM_THIRD_PARTY
+          + "\"]},"
+          + "{\"ref\":\"" + GO_SBOM_THIRD_PARTY + "\",\"dependsOn\":[]}]}";
+
   /** The image the pushed-image state pushes, in the {@code qits} images repository. */
   static final String IMAGE = "contract-image";
   static final String ABSENT_IMAGE = "contract-absent-image";
@@ -1190,6 +1239,7 @@ public class ProviderStates {
     states.put(AN_IMAGE_WITH_AN_UNTAGGED_MANIFEST, this::anImageWithAnUntaggedManifest);
     states.put(A_MAVEN_PACKAGE_WITH_AN_SBOM, this::aMavenPackageWithAnSbom);
     states.put(A_SCOPED_NPM_PACKAGE_WITH_AN_SBOM, this::aScopedNpmPackageWithAnSbom);
+    states.put(A_GO_MODULE_WITH_AN_SBOM, this::aGoModuleWithAnSbom);
     states.put(A_DOCS_SITE_PUBLISHED_BY_TWO_RELEASES, this::aDocsSitePublishedByTwoReleases);
     states.put(A_RELEASE_ORIGIN, this::aReleaseOrigin);
   }
@@ -1218,8 +1268,8 @@ public class ProviderStates {
 
   /**
    * Deletes every row on the contract coordinates: the daemon's versions (and the CLI's), the sboms
-   * (the contract artifact's, the {@code contract-maven} coordinate's and the scoped npm
-   * package's), the docs sites
+   * (the contract artifact's, the {@code contract-maven} coordinate's, the scoped npm
+   * package's and the go module's), the docs sites
    * (their files and metadata cascade), the {@code contract-maven} and {@code contract-absent} maven
    * files with their content hashes, the npm packages' versions, tags and tombstones (the scoped
    * one's too), and the contract images'
@@ -1248,6 +1298,13 @@ public class ProviderStates {
                       ArtifactsRepositorySeeder.SBOMS,
                       NPM_SBOM_TYPE,
                       NPM_SCOPED_PACKAGE)
+                  .forEach(sboms::delete);
+              sboms
+                  .list(
+                      "repository = ?1 and packageType = ?2 and packageName = ?3",
+                      ArtifactsRepositorySeeder.SBOMS,
+                      GO_SBOM_TYPE,
+                      GO_SBOM_NAME)
                   .forEach(sboms::delete);
               docsSites
                   .list(
@@ -2131,6 +2188,21 @@ public class ProviderStates {
     params.put("packageName", NPM_SCOPED_PACKAGE);
     params.put("packageType", NPM_SBOM_TYPE);
     params.put("version", NPM_PAGE_NEWER_VERSION);
+    return new Setup(params, List.of());
+  }
+
+  /**
+   * {@link #GO_SBOM_DOCUMENT} published for the go module {@link #GO_SBOM_NAME} at {@link
+   * #GO_SBOM_VERSION} (qits-3302): the address qits-maintenance-service reads a go SBOM at, its
+   * declared name and calver, with the module path and go version only inside the document. The
+   * setup's {@link #cleanUp} clears the go SBOM row first, so the document is this state's own.
+   */
+  private Setup aGoModuleWithAnSbom() {
+    publishSbom(GO_SBOM_TYPE, GO_SBOM_NAME, GO_SBOM_VERSION, GO_SBOM_DOCUMENT);
+    Map<String, String> params = new TreeMap<>();
+    params.put("packageName", GO_SBOM_NAME);
+    params.put("packageType", GO_SBOM_TYPE);
+    params.put("version", GO_SBOM_VERSION);
     return new Setup(params, List.of());
   }
 

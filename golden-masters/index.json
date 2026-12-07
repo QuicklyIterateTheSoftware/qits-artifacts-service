@@ -414,6 +414,51 @@
       ]
     },
     {
+      "name": "a go module with an sbom",
+      "slug": "a-go-module-with-an-sbom",
+      "params": {
+        "packageName": "contract-module",
+        "packageType": "go",
+        "version": "2100.101.10101"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "getSbom",
+          "method": "GET",
+          "path": "/artifacts/sboms/{packageType}/{packageName}/-/{version}",
+          "status": 200,
+          "file": "a-go-module-with-an-sbom/getSbom.json",
+          "responseHeaders": {
+            "Content-Type": "application/vnd.cyclonedx+json; version=1.6",
+            "Docker-Content-Digest": "sha256:a27ede24a052b90cb770d6176c86d70ee239f0d85ff9d7050f44faab733c361d",
+            "ETag": "\"a27ede24a052b90cb770d6176c86d70ee239f0d85ff9d7050f44faab733c361d\""
+          },
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        },
+        {
+          "operationId": "listSbomVersions",
+          "method": "GET",
+          "path": "/artifacts/sboms/{packageType}/{packageName}",
+          "status": 200,
+          "file": "a-go-module-with-an-sbom/listSbomVersions.json",
+          "frozen": {
+            "ids": [],
+            "instants": [
+              "$.versions[*].createdAt"
+            ],
+            "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
       "name": "a maven artifact published at a version",
       "slug": "a-maven-artifact-published-at-a-version",
       "params": {
