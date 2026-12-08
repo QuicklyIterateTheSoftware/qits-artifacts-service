@@ -22,8 +22,8 @@ set -eu
 # whose limit is -Dio.netty.maxDirectMemory or else an estimate that does not see the first flag.
 # Netty reads it at run time, so the -D here is the one it uses. In BYTES: Netty parses it with
 # Long.parseLong, and a `256m` would be dropped with a warning, which means no cap.
-heap_mib=448
-direct_mib=256
+heap_mib=1024
+direct_mib=768
 
 exec /work/qits-artifacts -Dquarkus.http.host=0.0.0.0 \
   -Xmx"${heap_mib}m" -XX:MaxDirectMemorySize="${direct_mib}m" \
