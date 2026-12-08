@@ -56,7 +56,7 @@ public final class ConsumerContract {
   public static final Provider MAINTENANCE =
       new Provider("qits-maintenance", "qits-maintenance-service");
   public static final Provider WORKSPACES =
-      new Provider("qits-workspaces", "qits-workspaces-service");
+      new Provider("qits-workspaces", "qits-workspaces-goservice");
   public static final Provider PROJECTS = new Provider("qits-projects", "qits-projects-service");
   public static final Provider IDP = new Provider("qits-idp", "qits-idp-service");
 
