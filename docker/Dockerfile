@@ -184,7 +184,8 @@ WORKDIR /work
 # is identifiable in `ps`/`docker top`. That name is spelled a third time in service/pom.xml as
 # failsafe's `native.image.path`; all three move together.
 COPY --from=build --chown=1001:root /src/service/target/qits-artifacts /work/qits-artifacts
-RUN chmod +x /work/qits-artifacts
+COPY docker/entrypoint.sh /work/entrypoint.sh
+RUN chmod +x /work/qits-artifacts /work/entrypoint.sh
 
 # NO VOLUME, NO /data, NO OWNERSHIP FIXUP. There used to be a mount point here, created and chowned
 # so a fresh named volume would inherit the ownership; the blob directory it existed for is gone, so
@@ -202,6 +203,7 @@ RUN chmod +x /work/qits-artifacts
 EXPOSE 8080 443
 USER 1001
 
-# Quarkus binds 127.0.0.1 outside dev mode, which inside a container means nothing can reach it —
-# not the gateway, not a peer on qits-net.
-ENTRYPOINT ["/work/qits-artifacts", "-Dquarkus.http.host=0.0.0.0"]
+# The entrypoint caps heap and direct memory (qits-3558) and execs the binary with
+# -Dquarkus.http.host=0.0.0.0: Quarkus binds 127.0.0.1 outside dev mode, which inside a container
+# means nothing can reach it — not the gateway, not a peer on qits-net.
+ENTRYPOINT ["/work/entrypoint.sh"]

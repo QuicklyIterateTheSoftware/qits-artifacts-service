@@ -61,10 +61,23 @@ resources: postgresql:db, postgresql:eventstream:qits_artifacts_eventstream, idp
 # the deployer probes a 404 and rolls every deployment back as unhealthy.
 health_path: /artifacts/q/health/ready
 
-# THE MEMORY CEILING (qits-2986). The swarm service's --limit-memory; the native image sizes
-# its maximum heap at 80% of it, so it bounds heap and RSS together. Sized from the old
-# generation the service held on 2026-12-02; raise it if the service restarts on OOM.
-memory: 768m
+# THE MEMORY CEILING (qits-2986, qits-3558), the swarm service's --limit-memory. It is NOT what
+# sizes the heap: docker/entrypoint.sh caps it at -Xmx448m and 256m of direct memory, because a
+# native image left to itself takes 80% of the limit for heap and as much again for direct
+# buffers. Since `ingress: direct` this service ends TLS itself, Netty encrypts every blob chunk
+# in direct buffers, and at 768m every pull of a 695 MB layer killed it.
+#
+# How it was sized (2026-12-08): before any large pull the service sat at ~565 MiB of 768m; the
+# kernel OOM kills at 768m showed anon-rss ~731 MiB. So concurrent TLS layer streams add roughly
+# 150-250 MiB of direct buffers on top of a ~500-550 MiB working set (heap, the ~120 MiB image
+# heap mapped from the binary, 53 thread stacks, native). The ~965 MiB and 1.4 GiB peaks seen under
+# the hand-set 2560m limit overstate the need: with ~2 GiB of heap allowed, the GC grows the heap
+# before it collects. Heap 448m covers the heap's share of that working set with room to spare;
+# direct 256m covers the measured streams and is what qits-edge-private ran with while it ended TLS
+# for these same pulls (the blob path streams 64 KiB chunks with backpressure). 448m + 256m + 320m
+# of headroom for what neither cap counts: thread stacks, the image heap and native allocations.
+# Keep this above heap + direct, and change it together with the pair in the entrypoint.
+memory: 1024m
 
 # THERE IS DELIBERATELY NO `update_order:` HERE, so the default start-first stands: the successor
 # must pass its readiness probe before the predecessor stops. Under stop-first this service sat at

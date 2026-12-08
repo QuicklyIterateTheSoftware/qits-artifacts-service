@@ -29,3 +29,5 @@
 *.md
 docs
 docker
+# …except the entrypoint, which the runtime stage copies (qits-3558).
+!docker/entrypoint.sh
