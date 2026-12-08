@@ -1,7 +1,10 @@
 package eu.wohlben.qits.artifacts.api;
 
 import eu.wohlben.qits.auth.MachineAuth;
+import eu.wohlben.qits.artifacts.api.PublishCoordinates.Coordinate;
+import eu.wohlben.qits.artifacts.control.PublishOwnershipService;
 import eu.wohlben.qits.auth.MachineIdentity;
+import eu.wohlben.qits.auth.QitsClaims;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.vertx.http.runtime.filters.Filters;
 import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
@@ -103,6 +106,15 @@ import org.jboss.logging.Logger;
  * the header <b>preemptively</b>, out of the {@code <server>} entry, and never does a
  * 401-then-retry: a {@code WWW-Authenticate: Bearer} here would be noise it cannot act on, which is
  * why this surface is {@link Anonymous#REFUSE} and not {@link Anonymous#REFUSE_WITH_CHALLENGE}.
+ *
+ * <p><b>A token bound to a repository publishes only what that repository owns (qits-3549).</b> A
+ * {@code qits:ci-run} token whose {@code repository} claim names a githost repository (qits-release
+ * states it on a step's token) is held, on the maven, npm, go and SBOM surfaces, to the coordinate
+ * the path writes ({@link PublishCoordinates}): the first such publish of a coordinate claims it for
+ * that repository ({@link PublishOwnershipService}), and one from another repository is refused
+ * with 403 naming the claim and the coordinate — or only logged, with {@code
+ * qits.artifacts.publish.ownership.mode=warn}. A token with no claim, or a {@code *} one, publishes
+ * exactly as before; every qits-ci run token is that case.
  *
  * <p><b>Every accepted publish is logged at INFO, and that is what made the last flip
  * reviewable</b> — see {@link #accept}. A refusal has said why since the guard shipped; an accept
@@ -228,6 +240,30 @@ public class PublishGuard {
 
   @Inject MachineAuth machineAuth;
 
+  @Inject PublishOwnershipService ownership;
+
+  /**
+   * The claim a token binds its publishes to: the githost repository id qits-release states on a
+   * step's token (qits-3509). The idp's {@code ClaimNames.REPOSITORY}; qits-auth-core's {@code
+   * QitsClaims} does not name it yet.
+   */
+  static final String REPOSITORY_CLAIM = "repository";
+
+  /**
+   * What a publish of a coordinate another repository owns gets (qits-3549): {@code enforce}, a 403
+   * naming the claim and the coordinate, or {@code warn}, the same sentence at WARN and the publish
+   * passed. {@code warn} is the safety valve, for the day a legitimate publisher turns out to
+   * publish a coordinate another repository claimed first — it keeps releases moving while the
+   * wrong claim is deleted, without a release of this service.
+   */
+  enum OwnershipMode {
+    ENFORCE,
+    WARN
+  }
+
+  @ConfigProperty(name = "qits.artifacts.publish.ownership.mode", defaultValue = "enforce")
+  OwnershipMode ownershipMode;
+
   void register(@Observes Filters filters) {
     filters.register(this::filter, PRIORITY);
   }
@@ -325,7 +361,104 @@ public class PublishGuard {
               + identity.getRoles());
       return;
     }
-    accept(rc, surface, publisher(identity.getPrincipal().getName(), null));
+    String publisher = publisher(identity.getPrincipal().getName(), null);
+    String repository = repositoryClaim(identity);
+    Coordinate coordinate = repository == null ? null : PublishCoordinates.of(rc.normalizedPath());
+    if (coordinate == null) {
+      // No claim, a `*` claim, or a request that names no coordinate to hold: exactly as before
+      // qits-3549. Every qits-ci run token is this case — only qits-release states the claim.
+      accept(rc, surface, publisher);
+      return;
+    }
+    holdToOwner(rc, surface, publisher, repository, coordinate);
+  }
+
+  /** The token's repository claim, or null when it has none or holds the {@code *} wildcard. */
+  static String repositoryClaim(SecurityIdentity identity) {
+    return MachineIdentity.claim(identity, REPOSITORY_CLAIM)
+        .map(String::strip)
+        .filter(value -> !value.isEmpty() && !QitsClaims.ANY.equals(value))
+        .orElse(null);
+  }
+
+  /**
+   * Holds a claim-bearing publish to the coordinate's owner (qits-3549): claims the coordinate when
+   * nobody owns it, passes the publish when the claim's repository owns it, and otherwise refuses it
+   * — or, in {@link OwnershipMode#WARN}, logs the refusal it would have made and passes it.
+   *
+   * <p>The ledger is a database read, so it runs on a worker and the verdict comes back on the
+   * request's context; the request stays paused across it exactly as across the token validation.
+   * A ledger that cannot answer refuses in {@code enforce} (503, never a silent pass of a check that
+   * did not run) and passes in {@code warn}.
+   */
+  private void holdToOwner(
+      RoutingContext rc, Surface surface, String publisher, String repository, Coordinate coordinate) {
+    Context context = Vertx.currentContext();
+    if (context == null) {
+      String owner;
+      try {
+        owner = ownership.claim(coordinate.type(), coordinate.name(), repository);
+      } catch (RuntimeException failure) {
+        ledgerFailed(rc, surface, publisher, coordinate, failure);
+        return;
+      }
+      verdict(rc, surface, publisher, repository, coordinate, owner);
+      return;
+    }
+    context
+        .<String>executeBlocking(
+            () -> ownership.claim(coordinate.type(), coordinate.name(), repository), false)
+        .onComplete(
+            result -> {
+              if (result.succeeded()) {
+                verdict(rc, surface, publisher, repository, coordinate, result.result());
+              } else {
+                ledgerFailed(rc, surface, publisher, coordinate, result.cause());
+              }
+            });
+  }
+
+  private void verdict(
+      RoutingContext rc,
+      Surface surface,
+      String publisher,
+      String repository,
+      Coordinate coordinate,
+      String owner) {
+    if (repository.equals(owner)) {
+      accept(rc, surface, publisher + " for repository " + repository);
+      return;
+    }
+    String refusal = foreignRefusal(repository, coordinate, owner);
+    if (ownershipMode == OwnershipMode.WARN) {
+      LOG.warnf(
+          "Passing %s %s in ownership warn mode, which enforce would refuse with 403: %s",
+          rc.request().method(), rc.normalizedPath(), refusal);
+      accept(rc, surface, publisher + " for repository " + repository);
+      return;
+    }
+    refuse(rc, 403, refusal);
+  }
+
+  private void ledgerFailed(
+      RoutingContext rc, Surface surface, String publisher, Coordinate coordinate, Throwable cause) {
+    LOG.errorf(cause, "The publish ownership of %s could not be read", coordinate);
+    if (ownershipMode == OwnershipMode.WARN) {
+      accept(rc, surface, publisher + " (ownership unchecked)");
+      return;
+    }
+    refuse(rc, 503, "the owner of " + coordinate + " could not be checked; try again");
+  }
+
+  /** The 403's sentence: the claim, the coordinate, and who owns it instead. */
+  static String foreignRefusal(String repository, Coordinate coordinate, String owner) {
+    return "the token's repository claim "
+        + repository
+        + " does not own "
+        + coordinate
+        + ": repository "
+        + owner
+        + " published it first";
   }
 
   private static void onContext(Context context, Runnable action) {

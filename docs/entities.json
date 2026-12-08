@@ -527,6 +527,16 @@
       ]
     },
     {
+      "entity" : "eu.wohlben.qits.artifacts.entity.PublishOwnership",
+      "table" : "publish_ownership",
+      "marking" : "technical",
+      "reason" : "the publish guard's ownership ledger; read and written only by the guard",
+      "projectionOf" : null,
+      "knownGap" : null,
+      "dtos" : [ ],
+      "operations" : [ ]
+    },
+    {
       "entity" : "eu.wohlben.qits.artifacts.entity.ReleaseOrigin",
       "table" : "release_origin",
       "marking" : "domain",

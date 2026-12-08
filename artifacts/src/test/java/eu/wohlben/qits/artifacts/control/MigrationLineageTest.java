@@ -194,6 +194,14 @@ class MigrationLineageTest {
   }
 
   @Test
+  void theOwnershipLedgerStartsEmptyBecauseNothingRecordedARepositoryId() throws SQLException {
+    // V13 (qits-3549) backfills nothing: release_origin names repositories, never their githost
+    // ids, so every coordinate standing today is unclaimed until its next claim-bearing publish.
+    assertEquals(1, tableCount("publish_ownership"));
+    assertEquals(0, count("select count(*) from publish_ownership"), "no coordinate is pre-claimed");
+  }
+
+  @Test
   void theBlobTablesAreHereBecauseTheStoreIsInThisDatabaseNow() throws SQLException {
     // The blob store's three tables, copied verbatim from qits-blobstore's own
     // db/blobstore-tables.sql into V1, and segmented by its upgrade script, verbatim in V7. They are

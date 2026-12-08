@@ -93,6 +93,21 @@ public final class MachineTokens {
     return withRoles(Set.of("qits:ci-run"), AUDIENCE);
   }
 
+  /**
+   * A CI run's credential bound to one githost repository, as qits-release commissions a step's
+   * token (qits-3509): {@code qits:ci-run} plus the {@code repository} claim.
+   */
+  public static String forCiRunOf(String repository) {
+    return Jwt.claims()
+        .issuer(ISSUER)
+        .subject(SUBJECT)
+        .claim("aud", Json.createArrayBuilder(List.of(AUDIENCE)).build())
+        .claim("repository", repository)
+        .groups(Set.of("qits:ci-run"))
+        .expiresIn(Duration.ofMinutes(5))
+        .sign(signingKey());
+  }
+
   /** A platform service's credential: {@code qits:system}, the platform audience. */
   public static String forSystem() {
     return withRoles(Set.of("qits:system"), AUDIENCE);
