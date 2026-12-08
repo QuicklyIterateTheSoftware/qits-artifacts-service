@@ -26,7 +26,7 @@ contracts:
     qits-deployments-service: { packages: [maven] }
     qits-ci-service: { packages: [maven] }
     qits-maintenance-service: { packages: [maven] }
-    qits-workspaces-service: { packages: [maven] }
+    qits-workspaces-goservice: { packages: [maven] }
     qits-projects-service: { packages: [maven] }
     qits-idp-service: { packages: [maven] }
     qits-events-service: { packages: [maven] }

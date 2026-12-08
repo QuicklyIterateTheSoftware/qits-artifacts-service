@@ -7,7 +7,7 @@
       "comments": {
         "references": {
           "qits-call": {
-            "app": "qits-workspaces-service",
+            "app": "qits-workspaces-goservice",
             "operationId": "listLaunchPins"
           },
           "qits-trigger": {
@@ -107,6 +107,6 @@
     "plugins": []
   },
   "provider": {
-    "name": "qits-workspaces-service"
+    "name": "qits-workspaces-goservice"
   }
 }
