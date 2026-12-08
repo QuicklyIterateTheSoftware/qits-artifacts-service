@@ -87,7 +87,7 @@
              `eventstream` datasource and Flyway lineage, declared in .config/qits/deployments.yml.
              qits-eventstream-contracts, its pact kit (EventstreamPactTest, test scope), always
              rides the same version. -->
-        <qits.eventstream.version>2026.1207.83810</qits.eventstream.version>
+        <qits.eventstream.version>2026.1208.190358</qits.eventstream.version>
         <!-- The two shared libraries the byte plane was carved into. Published from their own
              repositories (libs/qits-blobstore, libs/qits-registries) and consumed here like any
              other artifact.
@@ -99,8 +99,8 @@
              reactor and ships on its version. The coordinate is unchanged, the config keys are
              unchanged, and the store's packages are eu.wohlben.qits.blobstore.* — so the pins
              cannot be moved one at a time. -->
-        <qits.blobstore.version>2026.1208.143517</qits.blobstore.version>
-        <qits.registries.version>2026.1208.143517</qits.registries.version>
+        <qits.blobstore.version>2026.1208.185958</qits.blobstore.version>
+        <qits.registries.version>2026.1208.185958</qits.registries.version>
         <!-- The platform's datasource resilience baseline: qits-db-core carries PatientPgDriver,
              which the datasource block in the artifacts jar's microprofile-config.properties names,
              and DbRetry. Published by libs/qits-integrations-quarkus, so it is one of the few
