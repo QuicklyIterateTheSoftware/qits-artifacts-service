@@ -135,4 +135,8 @@ exposure: private
 # this service's VIP. It needs these lines. Release it alone, outside a build window: CI steps pull
 # and push here mid-build.
 tls: wildcard
+# DIRECT (qits-3289): callers reach this service directly, at its own address on the private
+# network, through the WireGuard gateway or from the overlay. The edges no longer serve the name.
+# Back to the edge: remove this line and release.
+ingress: direct
 certificate_reload: restart
