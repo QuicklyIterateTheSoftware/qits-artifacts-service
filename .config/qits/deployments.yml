@@ -62,22 +62,21 @@ resources: postgresql:db, postgresql:eventstream:qits_artifacts_eventstream, idp
 health_path: /artifacts/q/health/ready
 
 # THE MEMORY CEILING (qits-2986, qits-3558), the swarm service's --limit-memory. It is NOT what
-# sizes the heap: docker/entrypoint.sh caps it at -Xmx448m and 256m of direct memory, because a
+# sizes the heap: docker/entrypoint.sh caps it at -Xmx1024m and 768m of direct memory, because a
 # native image left to itself takes 80% of the limit for heap and as much again for direct
-# buffers. Since `ingress: direct` this service ends TLS itself, Netty encrypts every blob chunk
-# in direct buffers, and at 768m every pull of a 695 MB layer killed it.
+# buffers. Since `ingress: direct` this service ends TLS itself and Netty encrypts every blob chunk
+# in direct buffers; at 768m with no caps every pull of a 695 MB layer killed it.
 #
-# How it was sized (2026-12-08): before any large pull the service sat at ~565 MiB of 768m; the
-# kernel OOM kills at 768m showed anon-rss ~731 MiB. So concurrent TLS layer streams add roughly
-# 150-250 MiB of direct buffers on top of a ~500-550 MiB working set (heap, the ~120 MiB image
-# heap mapped from the binary, 53 thread stacks, native). The ~965 MiB and 1.4 GiB peaks seen under
-# the hand-set 2560m limit overstate the need: with ~2 GiB of heap allowed, the GC grows the heap
-# before it collects. Heap 448m covers the heap's share of that working set with room to spare;
-# direct 256m covers the measured streams and is what qits-edge-private ran with while it ended TLS
-# for these same pulls (the blob path streams 64 KiB chunks with backpressure). 448m + 256m + 320m
-# of headroom for what neither cap counts: thread stacks, the image heap and native allocations.
-# Keep this above heap + direct, and change it together with the pair in the entrypoint.
-memory: 1024m
+# How it was sized (2026-12-08): the first caps, -Xmx448m and 256m direct under 1024m, were too
+# tight under real CI load. Within an hour of their release direct memory hit 256m exactly
+# (OutOfDirectMemoryError on 64 KiB allocations) and the heap ran out at 448m ("Garbage-collected
+# heap size exceeded" on get blob), so uploads and pulls failed. Blobs are read from Postgres in
+# 1 MiB chunks, copied twice on the heap per chunk, and several pulls and pushes run at once.
+# Without caps and with this ceiling the service ran an hour of CI pulls with no failure.
+# 1024m heap + 768m direct + 768m for what neither cap counts (thread stacks, the image heap
+# mapped from the binary, native allocations). Change it together with the pair in the entrypoint.
+# qits-3560 (bytes on a volume, Go) is the real fix; this only keeps the Java service alive.
+memory: 2560m
 
 # THERE IS DELIBERATELY NO `update_order:` HERE, so the default start-first stands: the successor
 # must pass its readiness probe before the predecessor stops. Under stop-first this service sat at
