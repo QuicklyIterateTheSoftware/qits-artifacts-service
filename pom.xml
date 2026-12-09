@@ -59,7 +59,7 @@
     </modules>
 
     <properties>
-        <qits.auth-core.version>2026.1209.80039</qits.auth-core.version>
+        <qits.auth-core.version>2026.1209.120236</qits.auth-core.version>
         <!-- The platform's shared rules, test scope only (qits-1754). ProviderStateCoverageTest is
              what this repo takes it for. Published by qits-integrations-quarkus, like qits-auth-core
              above. -->
@@ -71,7 +71,7 @@
              way quarkus-opentelemetry already does for the REST client. Published by
              libs/qits-integrations-quarkus, same publisher as qits-auth-core and qits-db-core
              above. -->
-        <qits.http-core.version>2026.1209.80039</qits.http-core.version>
+        <qits.http-core.version>2026.1209.120236</qits.http-core.version>
         <!-- qits-telemetry-core (epic qits-428): the three OTLP/HTTP exporters as CDI beans whose
              header supplier carries the `qits` oidc client's current bearer, so spans, logs and
              metrics reach qits-observability at its edge host. Published by
@@ -81,7 +81,7 @@
              wildcard`), the gate the edge ran in front of this service, the docker /token realm,
              the session gate and CORS. Off until the deployer hands over the certificate; the
              library decides that at run time. -->
-        <qits.ingress-core.version>2026.1207.153532</qits.ingress-core.version>
+        <qits.ingress-core.version>2026.1209.120236</qits.ingress-core.version>
         <!-- The event bus client (qits-2990): the durable SoftwareRelease listener that records each
              released version's release request (bus/SoftwareReleaseOriginListener). It owns its own
              `eventstream` datasource and Flyway lineage, declared in .config/qits/deployments.yml.
@@ -99,8 +99,8 @@
              reactor and ships on its version. The coordinate is unchanged, the config keys are
              unchanged, and the store's packages are eu.wohlben.qits.blobstore.* — so the pins
              cannot be moved one at a time. -->
-        <qits.blobstore.version>2026.1209.83154</qits.blobstore.version>
-        <qits.registries.version>2026.1209.83154</qits.registries.version>
+        <qits.blobstore.version>2026.1209.121647</qits.blobstore.version>
+        <qits.registries.version>2026.1209.121647</qits.registries.version>
         <!-- The platform's datasource resilience baseline: qits-db-core carries PatientPgDriver,
              which the datasource block in the artifacts jar's microprofile-config.properties names,
              and DbRetry. Published by libs/qits-integrations-quarkus, so it is one of the few
@@ -152,12 +152,12 @@
              qits-1149): what each pin source and the idp record for their provider states. Test
              scope, read off the classpath by ProviderGoldenMasters. Moved by qits-maintenance like
              every other pin; do not hand-edit them to chase a release. -->
-        <qits.deployments-golden-masters.version>2026.1208.124713</qits.deployments-golden-masters.version>
+        <qits.deployments-golden-masters.version>2026.1209.115509</qits.deployments-golden-masters.version>
         <qits.ci-golden-masters.version>2026.1207.230502</qits.ci-golden-masters.version>
         <qits.maintenance-golden-masters.version>2026.1207.134310</qits.maintenance-golden-masters.version>
         <qits.workspaces-golden-masters.version>2026.1126.230805</qits.workspaces-golden-masters.version>
         <qits.projects-golden-masters.version>2026.1208.165518</qits.projects-golden-masters.version>
-        <qits.idp-golden-masters.version>2026.1208.153828</qits.idp-golden-masters.version>
+        <qits.idp-golden-masters.version>2026.1209.123506</qits.idp-golden-masters.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
