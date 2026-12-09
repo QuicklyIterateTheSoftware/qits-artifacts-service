@@ -6,7 +6,12 @@ import io.quarkus.hibernate.orm.panache.PanacheRepositoryBase;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 @ApplicationScoped
 public class ReleaseOriginRepository implements PanacheRepositoryBase<ReleaseOrigin, ReleaseOriginId> {
@@ -45,6 +50,29 @@ public class ReleaseOriginRepository implements PanacheRepositoryBase<ReleaseOri
         .setParameter(5, repositoryName)
         .setParameter(6, recordedAt)
         .executeUpdate();
+  }
+
+  /**
+   * Every package one of {@code repositories} is recorded as publishing, by package type: what the
+   * application purge takes as candidates whatever the package is called (qits-3629).
+   */
+  public Map<String, Set<String>> packagesPublishedBy(Collection<String> repositories) {
+    Map<String, Set<String>> byType = new HashMap<>();
+    if (repositories.isEmpty()) {
+      return byType;
+    }
+    @SuppressWarnings("unchecked")
+    List<Object[]> rows =
+        getEntityManager()
+            .createNativeQuery(
+                "select distinct package_type, package_name from release_origin"
+                    + " where repository_name in (?1)")
+            .setParameter(1, repositories)
+            .getResultList();
+    for (Object[] row : rows) {
+      byType.computeIfAbsent((String) row[0], key -> new TreeSet<>()).add((String) row[1]);
+    }
+    return byType;
   }
 
   /** Every recorded version of one package, newest recording first. */

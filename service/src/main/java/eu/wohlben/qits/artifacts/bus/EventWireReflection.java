@@ -21,13 +21,19 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
  *       library. Without it the stream works and catch-up alone fails.
  *   <li>{@link SoftwareReleaseOriginListener.SoftwareReleasePayload} — the payload read out of the
  *       frame.
+ *   <li>{@link SoftwareReleaseUnchangedListener.SoftwareReleaseUnchangedPayload} — the same, for
+ *       the vouch listener (qits-3598).
  * </ul>
  *
  * <p>Nothing here publishes, so no envelope or mix-in is listed. {@code EventWireReflectionTest}
  * fails naming any payload record of a listener in this package left out.
  */
 @RegisterForReflection(
-    targets = {EventFrame.class, SoftwareReleaseOriginListener.SoftwareReleasePayload.class},
+    targets = {
+      EventFrame.class,
+      SoftwareReleaseOriginListener.SoftwareReleasePayload.class,
+      SoftwareReleaseUnchangedListener.SoftwareReleaseUnchangedPayload.class
+    },
     classNames = {"eu.wohlben.qits.eventstream.control.EventPage"})
 final class EventWireReflection {
 

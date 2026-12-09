@@ -7,7 +7,7 @@
     <parent>
         <groupId>eu.wohlben.qits</groupId>
         <artifactId>qits-artifacts</artifactId>
-        <version>2026.1209.80335</version>
+        <version>2026.1209.183549</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
@@ -335,6 +335,11 @@
         <dependency>
             <groupId>${project.groupId}</groupId>
             <artifactId>qits-landing-app-pacts-qits-artifacts-service</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>qits-artifacts-goservice-pacts-qits-artifacts-service</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

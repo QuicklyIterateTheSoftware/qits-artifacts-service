@@ -202,6 +202,35 @@ class MigrationLineageTest {
   }
 
   @Test
+  void theVouchTableTakesManyRepositoriesPerVersionAndNoForeignKey() throws SQLException {
+    // V14 (qits-3598): who declared a released version current, beside release_origin's who
+    // uploaded it. Two repositories may vouch for one version, each once, and a vouch needs no
+    // origin row: the version may have been uploaded before either table existed.
+    assertEquals(1, tableCount("release_vouch"));
+    assertEquals(0, count("select count(*) from release_vouch"), "nothing is backfilled");
+    for (String repository : List.of("qits-x-service", "qits-x-goservice")) {
+      execute(
+          "insert into release_vouch (package_type, package_name, version, repository_name,"
+              + " recorded_at) values ('npm', '@qits/x', '2026.1209.1', '" + repository
+              + "', current_timestamp)");
+    }
+    assertEquals(2, count("select count(*) from release_vouch"));
+    assertEquals(0, count("select count(*) from release_origin"));
+
+    SQLException duplicate =
+        assertThrows(
+            SQLException.class,
+            () ->
+                execute(
+                    "insert into release_vouch (package_type, package_name, version,"
+                        + " repository_name, recorded_at) values ('npm', '@qits/x', '2026.1209.1',"
+                        + " 'qits-x-service', current_timestamp)"));
+    assertTrue(
+        duplicate.getMessage().toUpperCase(Locale.ROOT).contains("RELEASE_VOUCH_PKEY"),
+        duplicate.getMessage());
+  }
+
+  @Test
   void theBlobTablesAreHereBecauseTheStoreIsInThisDatabaseNow() throws SQLException {
     // The blob store's three tables, copied verbatim from qits-blobstore's own
     // db/blobstore-tables.sql into V1, and segmented by its upgrade script, verbatim in V7. They are

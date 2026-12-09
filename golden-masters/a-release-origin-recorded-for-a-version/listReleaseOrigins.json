@@ -6,7 +6,10 @@
       "version": "2026.1206.120000",
       "releaseRequestQualifiedId": "qits-contract-origin-service-rr-12",
       "repositoryName": "qits-contract-origin-service",
-      "recordedAt": "2026-01-01T00:00:00Z"
+      "recordedAt": "2026-01-01T00:00:00Z",
+      "vouchedBy": [
+        "qits-contract-origin-goservice"
+      ]
     },
     {
       "packageType": "docker",
@@ -14,7 +17,8 @@
       "version": "2026.1205.120000",
       "releaseRequestQualifiedId": null,
       "repositoryName": "qits-contract-origin-service",
-      "recordedAt": "2026-01-01T00:00:00Z"
+      "recordedAt": "2026-01-01T00:00:00Z",
+      "vouchedBy": []
     }
   ]
 }

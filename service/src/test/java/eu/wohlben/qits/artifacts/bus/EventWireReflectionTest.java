@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 class EventWireReflectionTest {
 
   /** Every durable listener in this package; a new one is added here with its payload records. */
-  private static final List<Class<?>> LISTENERS = List.of(SoftwareReleaseOriginListener.class);
+  private static final List<Class<?>> LISTENERS = List.of(SoftwareReleaseOriginListener.class, SoftwareReleaseUnchangedListener.class);
 
   @Test
   void everyListenerPayloadRecordIsRegistered() {
