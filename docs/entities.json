@@ -133,6 +133,12 @@
           "site" : "DaemonBinariesGcAdapter.delete(Plan, GraceWindow)"
         },
         {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.ApplicationPurgeReport",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
+          "site" : "ApplicationPurgeReport.<init>(String, List)"
+        },
+        {
           "type" : "eu.wohlben.qits.artifacts.gc.dto.GcIdentity",
           "kind" : "via",
           "via" : "eu.wohlben.qits.artifacts.gc.GcStrategy$Applied",
@@ -185,6 +191,12 @@
           "kind" : "via",
           "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
           "site" : "BlobSweep.untouchable(Census)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
+          "kind" : "assembler",
+          "via" : null,
+          "site" : "ApplicationPurge.purgeDaemons(String, Targets, List)"
         }
       ],
       "operations" : [
@@ -243,6 +255,14 @@
           "dto" : "eu.wohlben.qits.artifacts.gc.dto.GcIdentity",
           "kind" : "returns",
           "cardinality" : "single"
+        },
+        {
+          "operationId" : "purgeApplication",
+          "method" : "POST",
+          "path" : "/applications/{application}/purge",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.ApplicationPurgeReport",
+          "kind" : "returns",
+          "cardinality" : "collection"
         },
         {
           "operationId" : "sweepGc",
@@ -563,10 +583,16 @@
           "site" : "ApplicationPurge.recorded(String, String)"
         },
         {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.ApplicationPurgeReport",
+          "kind" : "assembler",
+          "via" : null,
+          "site" : "ApplicationPurge.purge(String, List)"
+        },
+        {
           "type" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
           "kind" : "via",
           "via" : "eu.wohlben.qits.artifacts.gc.ApplicationPurge$Recorded",
-          "site" : "ApplicationPurge.purgeDocs(String, Targets, List)"
+          "site" : "ApplicationPurge.purgeDaemons(String, Targets, List)"
         }
       ],
       "operations" : [
@@ -582,9 +608,9 @@
           "operationId" : "purgeApplication",
           "method" : "POST",
           "path" : "/applications/{application}/purge",
-          "dto" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.ApplicationPurgeReport",
           "kind" : "returns",
-          "cardinality" : "collection"
+          "cardinality" : "single"
         }
       ]
     },
@@ -618,7 +644,7 @@
           "type" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
           "kind" : "via",
           "via" : "eu.wohlben.qits.artifacts.gc.ApplicationPurge$Recorded",
-          "site" : "ApplicationPurge.purgeDocs(String, Targets, List)"
+          "site" : "ApplicationPurge.purgeDaemons(String, Targets, List)"
         }
       ],
       "operations" : [

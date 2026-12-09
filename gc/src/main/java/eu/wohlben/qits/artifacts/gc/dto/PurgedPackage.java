@@ -6,10 +6,10 @@ import java.util.List;
  * One package an application purge removed something of, and exactly the versions it removed
  * (qits-1941; since qits-3406 a package another repository also publishes keeps that one's).
  *
- * @param type {@code docs}, {@code maven}, {@code npm}, {@code oci} or {@code sbom}
+ * @param type {@code docs}, {@code maven}, {@code npm}, {@code oci}, {@code daemon} or {@code sbom}
  * @param repository the store's repository row the package lived in ({@code docs}, {@code
  *     maven}, {@code npm}, {@code qits}, {@code sboms} as seeded)
- * @param name the docs site, {@code groupId:artifactId}, npm package or image name; an SBOM is
+ * @param name the docs site, {@code groupId:artifactId}, npm package, image or daemon name; an SBOM is
  *     {@code <packageType>/<packageName>}, the SBOM adapter's own spelling, because one name can
  *     carry a document per type
  * @param versions every version removed, sorted. An image's are its tags and each of its

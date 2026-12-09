@@ -22,9 +22,10 @@ import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
 
 /**
  * The decommission door: what a retired application's repositories published, removed from every
- * store type (qits-1941). The application and the repositories name the candidate packages; a
- * version goes only when its recorded publisher is one of the repositories the body names, so a
- * live repository publishing under the same name keeps its versions (qits-3406). See {@link
+ * store type (qits-1941). Every package a named repository is recorded as publishing is a candidate,
+ * and so is every package the naming rules match (qits-3629); a version goes only when its
+ * recorded publisher and vouchers are all repositories the body names, so a live repository
+ * publishing under the same name keeps its versions (qits-3406, qits-3598). See {@link
  * ApplicationPurge} for what matches and why.
  *
  * <p><b>The platform's alone.</b> {@code qits:system} and nothing else, like the GC sweeps: it
