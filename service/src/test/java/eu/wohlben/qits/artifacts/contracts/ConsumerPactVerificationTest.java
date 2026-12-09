@@ -20,6 +20,7 @@ import org.apache.hc.core5.http.HttpRequest;
 import java.net.URL;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeEach;
@@ -84,6 +85,27 @@ class ConsumerPactVerificationTest {
 
   static final List<KnownWrong> KNOWN_WRONG = List.of();
 
+  /**
+   * <b>Operations only qits-artifacts-goservice serves</b>, by the {@code
+   * comments.references.qits-call.operationId} a pact interaction names (qits-3020).
+   *
+   * <p>Mid-migration (qits-3560) both services verify pacts under the one provider name {@value
+   * #PROVIDER}, so a consumer pact for a read that exists only in the Go rewrite lands on this
+   * classpath too. qits-artifacts-goservice verifies those interactions against the code that
+   * serves them; here they are reported as skipped, never answered. Only a named operation is
+   * skipped: every other interaction of the same consumer is still verified here.
+   *
+   * <ul>
+   *   <li>{@code listInventoryFiles}, {@code listInventoryDigests}: the node mirror's inventory
+   *       reads (qits-mirror-node-daemon's InventorySync, qits-3020).
+   * </ul>
+   *
+   * <p>This list goes with the Java service at the qits-3560 cutover, when the provider name is the
+   * Go service's alone.
+   */
+  static final Set<String> SERVED_BY_GOSERVICE_ONLY =
+      Set.of("listInventoryFiles", "listInventoryDigests");
+
   @Inject ProviderStates states;
 
   @TestHTTPResource("/")
@@ -92,6 +114,12 @@ class ConsumerPactVerificationTest {
   @BeforeEach
   void target(PactVerificationContext context, Pact pact, Interaction interaction) {
     String consumer = pact.getConsumer().getName();
+    String operation = operationOf(interaction);
+    if (operation != null && SERVED_BY_GOSERVICE_ONLY.contains(operation)) {
+      Assumptions.abort(
+          consumer + " '" + interaction.getDescription() + "': " + operation
+              + " is served by qits-artifacts-goservice only, which verifies it (qits-3560)");
+    }
     for (ProviderState state : interaction.getProviderStates()) {
       if (!states.names().contains(state.getName())) {
         fail(
@@ -125,6 +153,20 @@ class ConsumerPactVerificationTest {
       }
     }
     context.setTarget(new CallerTarget(base.getHost(), base.getPort(), consumer));
+  }
+
+  /** The {@code comments.references.qits-call.operationId} an interaction names, or null. */
+  static String operationOf(Interaction interaction) {
+    var references = interaction.getComments().get("references");
+    if (references == null || !references.isObject()) {
+      return null;
+    }
+    var call = references.asObject().get("qits-call");
+    if (call == null || !call.isObject()) {
+      return null;
+    }
+    var operation = call.asObject().get("operationId");
+    return operation != null && operation.isString() ? operation.asString() : null;
   }
 
   @TestTemplate
