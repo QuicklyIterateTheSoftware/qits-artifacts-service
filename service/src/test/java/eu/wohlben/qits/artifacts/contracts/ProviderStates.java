@@ -217,6 +217,9 @@ public class ProviderStates {
   static final String ORIGIN_REPOSITORY = "qits-contract-origin-service";
   static final String ORIGIN_REQUEST = "qits-contract-origin-service-rr-12";
 
+  /** The repository that declared {@link #ORIGIN_VERSION} current since (qits-3598). */
+  static final String ORIGIN_VOUCHER = "qits-contract-origin-goservice";
+
   /** The daemon repository every deployment carries, and the one consumers name. */
   static final String DAEMONS = ArtifactsRepositorySeeder.DAEMONS;
 
@@ -1367,6 +1370,10 @@ public class ProviderStates {
                   .setParameter(2, PURGE_SITE)
                   .setParameter(3, MAVEN_GROUP + ":" + PURGE_ARTIFACT)
                   .executeUpdate();
+              entityManager
+                  .createNativeQuery("delete from release_vouch where package_name = ?1")
+                  .setParameter(1, ORIGIN_PACKAGE)
+                  .executeUpdate();
               String group = MAVEN_GROUP.replace('.', '/') + "/";
               entityManager
                   .createNativeQuery(
@@ -2303,7 +2310,8 @@ public class ProviderStates {
   /**
    * Two releases of one docker package recorded as the durable SoftwareRelease listener records
    * them (qits-2990): the older from a release that named only its repository, the newer from a
-   * release request. Recorded in that order, so the newer is listed first.
+   * release request. Recorded in that order, so the newer is listed first. The newer is vouched
+   * for by a second repository besides (qits-3598), the older by none.
    */
   private Setup aReleaseOrigin() {
     releaseOrigins.record(ORIGIN_TYPE, ORIGIN_PACKAGE, ORIGIN_OLDER_VERSION, null, ORIGIN_REPOSITORY);
@@ -2314,6 +2322,7 @@ public class ProviderStates {
     }
     releaseOrigins.record(
         ORIGIN_TYPE, ORIGIN_PACKAGE, ORIGIN_VERSION, ORIGIN_REQUEST, ORIGIN_REPOSITORY);
+    releaseOrigins.recordVouch(ORIGIN_TYPE, ORIGIN_PACKAGE, ORIGIN_VERSION, ORIGIN_VOUCHER, null);
     Map<String, String> params = new TreeMap<>();
     params.put("packageType", ORIGIN_TYPE);
     params.put("packageName", ORIGIN_PACKAGE);

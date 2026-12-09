@@ -554,7 +554,19 @@
           "type" : "eu.wohlben.qits.artifacts.dto.ReleaseOriginSummary",
           "kind" : "mapper",
           "via" : null,
-          "site" : "ReleaseOriginService.summary(ReleaseOrigin)"
+          "site" : "ReleaseOriginService.summary(ReleaseOrigin, List)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.ApplicationPurge$Recorded",
+          "kind" : "assembler",
+          "via" : null,
+          "site" : "ApplicationPurge.recorded(String, String)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.gc.ApplicationPurge$Recorded",
+          "site" : "ApplicationPurge.purgeDocs(String, Targets, List)"
         }
       ],
       "operations" : [
@@ -563,6 +575,66 @@
           "method" : "GET",
           "path" : "/release-origins",
           "dto" : "eu.wohlben.qits.artifacts.api.ReleaseOriginController$ListReleaseOriginsResponse",
+          "kind" : "returns",
+          "cardinality" : "collection"
+        },
+        {
+          "operationId" : "purgeApplication",
+          "method" : "POST",
+          "path" : "/applications/{application}/purge",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
+          "kind" : "returns",
+          "cardinality" : "collection"
+        }
+      ]
+    },
+    {
+      "entity" : "eu.wohlben.qits.artifacts.entity.ReleaseVouch",
+      "table" : "release_vouch",
+      "marking" : "domain",
+      "reason" : null,
+      "projectionOf" : null,
+      "knownGap" : null,
+      "dtos" : [
+        {
+          "type" : "eu.wohlben.qits.artifacts.api.ReleaseOriginController$ListReleaseOriginsResponse",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.dto.ReleaseOriginSummary",
+          "site" : "ListReleaseOriginsResponse.<init>(List)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.dto.ReleaseOriginSummary",
+          "kind" : "mapper",
+          "via" : null,
+          "site" : "ReleaseOriginService.summary(ReleaseOrigin, List)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.ApplicationPurge$Recorded",
+          "kind" : "assembler",
+          "via" : null,
+          "site" : "ApplicationPurge.recorded(String, String)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.gc.ApplicationPurge$Recorded",
+          "site" : "ApplicationPurge.purgeDocs(String, Targets, List)"
+        }
+      ],
+      "operations" : [
+        {
+          "operationId" : "listReleaseOrigins",
+          "method" : "GET",
+          "path" : "/release-origins",
+          "dto" : "eu.wohlben.qits.artifacts.api.ReleaseOriginController$ListReleaseOriginsResponse",
+          "kind" : "returns",
+          "cardinality" : "collection"
+        },
+        {
+          "operationId" : "purgeApplication",
+          "method" : "POST",
+          "path" : "/applications/{application}/purge",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
           "kind" : "returns",
           "cardinality" : "collection"
         }

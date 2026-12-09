@@ -284,6 +284,10 @@ up to 1024 characters.
 `artifact_record` rows, so it is the constraint and nothing else: no table, no entity diagram
 change.
 
+**V14 (qits-3598) adds `release_vouch`** — who declared a released version current, beside
+`release_origin`'s who uploaded it; filled by `bus/SoftwareReleaseUnchangedListener` and read by
+`gc/ApplicationPurge` and `GET /release-origins`' `vouchedBy`. No foreign key, like V11.
+
 **The blob store's three tables are in this lineage too** (`blob`, `blob_content`, `blob_chunk`),
 copied verbatim from `qits-registries-javalib`'s `blobstore/src/main/resources/db/blobstore-tables.sql` — which is what
 that library tells its consumers to do, and which its own suite applies unedited so the DDL is
@@ -735,14 +739,23 @@ when its recorded publisher is a named repository (qits-3406)** — `release_ori
 `repository_name` for that `(type, name, version)`, and for docs the version's own
 `git.repository.name` metadata first. Names are not owned: qits-githost-goservice publishes
 `qits-githost-golden-masters` after qits-githost-service retired, and the name-only rule took every
-version of it. A version with no recorded publisher stays and is logged at WARN; a request naming no
+version of it. **Nor is a version owned by its uploader (qits-3598)**: with `publish: if-changed`, a
+release identical to an existing version uploads nothing and qits-ci announces
+`SoftwareReleaseUnchanged` instead, so a live repository's current version can be one the retired
+repository uploaded. `bus/SoftwareReleaseUnchangedListener` (consumer `artifacts-release-vouches`)
+records each such declaration in `release_vouch` (V14), keyed by the same `(type, name, version)`
+spelling plus the vouching repository. A version's **recorded repositories** are its publisher plus
+every voucher, and it goes only when that set is non-empty and every member is named; one an unnamed
+repository published or vouched for stays, logged at INFO naming it. A version with no recorded
+publisher and no vouch stays and is logged at WARN; one vouched for by named repositories only goes
+even without an origin row; a request naming no
 repository removes nothing; a `<consumer>-pacts-<R>` artifact is the consumer's and stays when only
 `R` is named. Partial removals keep the package whole: npm drops only the dist-tags naming a removed
 version, maven keeps `maven-metadata.xml` until the artifact's last version goes, and an image with a
 surviving tag loses only the manifests the removed tags alone named. The class javadoc is the rule
 table. It leaves blobs to `BlobSweep`, is idempotent (a second call answers `removed: []`), and is
-`qits:system` only. `ApplicationPurgeTest` pins the matching against look-alike names and two
-publishers of one name per type.
+`qits:system` only. `ApplicationPurgeTest` pins the matching against look-alike names, two
+publishers of one name per type, and a version a second, unnamed repository vouched for.
 
 No strategy is left whose whole rule is "nothing dies" — `maven-packages` was the last, and the
 settlement priced it with every other own type.

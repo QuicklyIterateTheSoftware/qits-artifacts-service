@@ -2315,6 +2315,10 @@ components:
           type: string
         recordedAt:
           $ref: "#/components/schemas/Instant"
+        vouchedBy:
+          type: array
+          items:
+            type: string
     RepositorySummary:
       type: object
       properties:
@@ -2389,4 +2393,4 @@ components:
       description: Authentication
 info:
   title: qits-artifacts API
-  version: 2026.1207.43722
+  version: 2026.1209.102943

@@ -31,6 +31,7 @@ import eu.wohlben.qits.artifacts.persistence.NpmVersionTombstoneRepository;
 import eu.wohlben.qits.artifacts.persistence.OciManifestRepository;
 import eu.wohlben.qits.artifacts.persistence.OciTagRepository;
 import eu.wohlben.qits.artifacts.persistence.ReleaseOriginRepository;
+import eu.wohlben.qits.artifacts.persistence.ReleaseVouchRepository;
 import eu.wohlben.qits.artifacts.persistence.SbomDocumentRepository;
 import eu.wohlben.qits.blobstore.control.MetadataKeys;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -59,7 +60,9 @@ import org.junit.jupiter.api.Test;
  * x-service} or {@code x-frontend}, while {@code y-service-pacts-x-service} is recorded as {@code
  * y-service}'s — the consumer publishes it, so naming {@code x-service} leaves it. The cases that
  * add a second publisher ({@code x-goservice}) to the same names seed their extra versions
- * themselves. The rows are written straight into the tables: what is on trial
+ * themselves, and so do the cases about vouches (qits-3598): a {@code release_vouch} row is a
+ * repository that declared an existing version current, which makes the version that repository's
+ * too. The rows are written straight into the tables: what is on trial
  * is which rows the purge selects and that it removes them through the collection doors, not how a
  * publish lands. The service module has no table reset, so the suite removes its own rows after
  * every case.
@@ -105,7 +108,7 @@ class ApplicationPurgeTest {
   private static final List<String> SBOM_NAMES =
       List.of("qits/x", "qits/xy", GROUP + ":x-golden-masters");
 
-  /** Every package name a {@code release_origin} row is seeded for, by any case. */
+  /** Every package name a {@code release_origin} or {@code release_vouch} row is seeded for. */
   private static final List<String> ORIGIN_NAMES =
       List.of(
           "@contracts/x",
@@ -139,6 +142,7 @@ class ApplicationPurgeTest {
   @Inject SbomDocumentRepository sbomDocuments;
   @Inject ContentHashRepository contentHashes;
   @Inject ReleaseOriginRepository releaseOrigins;
+  @Inject ReleaseVouchRepository releaseVouches;
 
   @BeforeEach
   void seed() {
@@ -211,6 +215,7 @@ class ApplicationPurgeTest {
               ociManifests.delete("repository = ?1 and imageName in ?2", IMAGES, IMAGE_NAMES);
               sbomDocuments.delete("repository = ?1 and packageName in ?2", SBOMS, SBOM_NAMES);
               releaseOrigins.delete("packageName in ?1", ORIGIN_NAMES);
+              releaseVouches.delete("packageName in ?1", ORIGIN_NAMES);
             });
   }
 
@@ -514,6 +519,155 @@ class ApplicationPurgeTest {
     assertThat(sites.listNames(DOCS), hasItem("@contracts/x"));
   }
 
+  // --- vouches (qits-3598) -----------------------------------------------------------------------
+
+  /**
+   * A maven version x-service uploaded and x-goservice later declared current ("unchanged since
+   * 2100.2.0") is x-goservice's current version too: a purge naming only x-service keeps it, and the
+   * artifact-level file with it, while the version nobody else vouched for goes.
+   */
+  @Test
+  void aMavenVersionAnUnnamedRepositoryVouchedForStays() {
+    QuarkusTransaction.requiringNew()
+        .run(() -> vouch("maven", GROUP + ":x-golden-masters", "2100.2.0", "x-goservice"));
+
+    List<Map<String, Object>> removed = purge(ONLY_X_SERVICE);
+
+    assertThat(
+        removed.stream().map(ApplicationPurgeTest::line).toList(),
+        hasItem("maven maven eu.wohlben.qits:x-golden-masters [2100.1.0]"));
+    assertThat(
+        mavenArtifacts.listPaths(MAVEN).stream()
+            .filter(path -> path.startsWith("eu/wohlben/qits/x-golden-masters/"))
+            .toList(),
+        containsInAnyOrder(
+            "eu/wohlben/qits/x-golden-masters/2100.2.0/x-golden-masters-2100.2.0.pom",
+            "eu/wohlben/qits/x-golden-masters/maven-metadata.xml.sha1"));
+  }
+
+  /** The npm twin: the vouched-for version stays, and so does every dist-tag; no tombstone. */
+  @Test
+  void anNpmVersionAnUnnamedRepositoryVouchedForStaysWithItsDistTags() {
+    QuarkusTransaction.requiringNew()
+        .run(() -> vouch("npm", "@qits/x-golden-masters", "2100.1.0", "x-goservice"));
+
+    List<Map<String, Object>> removed = purge(ONLY_X_SERVICE);
+
+    assertThat(
+        removed.stream().map(entry -> entry.get("name")).toList(),
+        not(hasItem("@qits/x-golden-masters")));
+    assertTrue(npmVersions.findOne(NPM, "@qits/x-golden-masters", "2100.1.0").isPresent());
+    assertThat(
+        npmDistTags.listTags(NPM, "@qits/x-golden-masters").stream()
+            .map(tag -> tag.tag + "=" + tag.version)
+            .toList(),
+        contains("latest=2100.1.0"));
+    assertFalse(npmTombstones.findOne(NPM, "@qits/x-golden-masters", "2100.1.0").isPresent());
+    assertTrue(
+        contentHashes.findOne(NPM, "npm", "@qits/x-golden-masters", "2100.1.0").isPresent());
+  }
+
+  /**
+   * Every other type judges the same set: a docs version, an image tag (with its manifest) and the
+   * SBOM describing that tag stay when an unnamed repository vouched for them.
+   */
+  @Test
+  void aVouchByAnUnnamedRepositoryKeepsDocsImagesAndTheirSboms() {
+    QuarkusTransaction.requiringNew()
+        .run(
+            () -> {
+              vouch("docs", "@contracts/x", "2100.1.0", "x-goservice");
+              vouch("docker", "qits/x", "2100.1.0", "x-goservice");
+            });
+
+    List<Map<String, Object>> removed = purge(ONLY_X_SERVICE);
+
+    List<Object> names = removed.stream().map(entry -> entry.get("name")).toList();
+    assertThat(names, not(hasItem("@contracts/x")));
+    assertThat(names, not(hasItem("x")));
+    assertThat(names, not(hasItem("docker/qits/x")));
+    assertTrue(sites.findOne(DOCS, "@contracts/x", "2100.1.0").isPresent());
+    assertThat(ociTags.listByImage(IMAGES, "x"), hasSize(1));
+    assertThat(ociManifests.listByImage(IMAGES, "x"), hasSize(1));
+    assertTrue(sbomDocuments.findOne(SBOMS, "docker", "qits/x", "2100.1.0").isPresent());
+    // What nobody else vouched for still goes.
+    assertThat(names, hasItem("@changelog/x-service"));
+  }
+
+  /**
+   * A version goes when its publisher AND every voucher are named — and a version no upload is
+   * recorded for goes on named vouches alone (the content hash 2100.0.8 has no origin row).
+   */
+  @Test
+  void aVersionWhosePublisherAndEveryVoucherAreNamedGoes() {
+    QuarkusTransaction.requiringNew()
+        .run(
+            () -> {
+              vouch("maven", GROUP + ":x-golden-masters", "2100.1.0", "x-frontend");
+              vouch("npm", "@qits/x-golden-masters", "2100.1.0", "x-frontend");
+              vouch("npm", "@qits/x-golden-masters", "2100.1.0", "x-service");
+              contentHash(MAVEN, "maven", GROUP + ":x-golden-masters", "2100.0.8");
+              vouch("maven", GROUP + ":x-golden-masters", "2100.0.8", "x-frontend");
+            });
+
+    List<Map<String, Object>> removed = purge(BODY);
+
+    assertThat(
+        removed.stream().map(ApplicationPurgeTest::line).toList(),
+        hasItems(
+            "maven maven eu.wohlben.qits:x-golden-masters [2100.0.8, 2100.1.0, 2100.2.0]",
+            "npm npm @qits/x-golden-masters [2100.1.0]"));
+    assertFalse(npmVersions.findOne(NPM, "@qits/x-golden-masters", "2100.1.0").isPresent());
+    assertFalse(
+        contentHashes.findOne(MAVEN, "maven", GROUP + ":x-golden-masters", "2100.0.8").isPresent());
+  }
+
+  /**
+   * Two decommissions in turn: x-service retires while x-goservice still vouches, then x-goservice
+   * retires too. Naming either alone keeps the version — the other is still recorded for it — and
+   * the purge that names both takes it.
+   */
+  @Test
+  void purgingThePublisherThenTheVoucherKeepsThenRemoves() {
+    QuarkusTransaction.requiringNew()
+        .run(() -> vouch("npm", "@qits/x-golden-masters", "2100.1.0", "x-goservice"));
+
+    // Each read in a transaction of its own: inside a @QuarkusTest one request context's session
+    // would otherwise answer the last read from its cache after the purge removed the row.
+    purge(ONLY_X_SERVICE);
+    assertTrue(npmVersionStands());
+    purge("{\"repositories\":[\"x-goservice\"]}");
+    assertTrue(npmVersionStands());
+
+    List<Map<String, Object>> removed =
+        purge("{\"repositories\":[\"x-service\",\"x-goservice\"]}");
+
+    assertThat(
+        removed.stream().map(ApplicationPurgeTest::line).toList(),
+        hasItem("npm npm @qits/x-golden-masters [2100.1.0]"));
+    assertFalse(npmVersionStands());
+    assertThat(npmDistTags.listTags(NPM, "@qits/x-golden-masters"), empty());
+  }
+
+  private boolean npmVersionStands() {
+    return QuarkusTransaction.requiringNew()
+        .call(() -> npmVersions.findOne(NPM, "@qits/x-golden-masters", "2100.1.0").isPresent());
+  }
+
+  private List<Map<String, Object>> purge(String body) {
+    return given()
+        .header("Authorization", SuiteBearers.platform())
+        .contentType(ContentType.JSON)
+        .body(body)
+        .when()
+        .post(PURGE, "x")
+        .then()
+        .statusCode(200)
+        .extract()
+        .jsonPath()
+        .getList("removed");
+  }
+
   private io.restassured.response.ValidatableResponse purgeAsThePlatform() {
     return given()
         .header("Authorization", SuiteBearers.platform())
@@ -615,6 +769,10 @@ class ApplicationPurgeTest {
 
   private void origin(String type, String name, String version, String repository) {
     releaseOrigins.record(type, name, version, null, repository, AT);
+  }
+
+  private void vouch(String type, String name, String version, String repository) {
+    releaseVouches.record(type, name, version, repository, null, AT);
   }
 
   private void sbom(String type, String name, String version) {
