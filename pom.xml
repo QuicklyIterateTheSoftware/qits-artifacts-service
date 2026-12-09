@@ -153,7 +153,7 @@
         <qits.bootstrap-cli-pacts-qits-artifacts-service.version>2026.1023.225504</qits.bootstrap-cli-pacts-qits-artifacts-service.version>
         <qits.maintenance-service-pacts-qits-artifacts-service.version>2026.1207.84351</qits.maintenance-service-pacts-qits-artifacts-service.version>
         <qits.orchestrator-service-pacts-qits-artifacts-service.version>2026.1123.72319</qits.orchestrator-service-pacts-qits-artifacts-service.version>
-        <qits.platform-access-monorepo-pacts-qits-artifacts-service.version>2026.1207.100558</qits.platform-access-monorepo-pacts-qits-artifacts-service.version>
+        <qits.platform-access-monorepo-pacts-qits-artifacts-service.version>2026.1209.200403</qits.platform-access-monorepo-pacts-qits-artifacts-service.version>
         <qits.deployments-service-pacts-qits-artifacts-service.version>2026.1107.180656</qits.deployments-service-pacts-qits-artifacts-service.version>
         <qits.landing-app-pacts-qits-artifacts-service.version>2026.1207.110853</qits.landing-app-pacts-qits-artifacts-service.version>
         <qits.artifacts-goservice-pacts-qits-artifacts-service.version>2026.1209.174224</qits.artifacts-goservice-pacts-qits-artifacts-service.version>
@@ -165,7 +165,7 @@
         <qits.ci-golden-masters.version>2026.1207.230502</qits.ci-golden-masters.version>
         <qits.maintenance-golden-masters.version>2026.1207.134310</qits.maintenance-golden-masters.version>
         <qits.workspaces-golden-masters.version>2026.1126.230805</qits.workspaces-golden-masters.version>
-        <qits.projects-golden-masters.version>2026.1208.165518</qits.projects-golden-masters.version>
+        <qits.projects-golden-masters.version>2026.1209.200940</qits.projects-golden-masters.version>
         <qits.idp-golden-masters.version>2026.1209.123506</qits.idp-golden-masters.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
         <maven.compiler.release>25</maven.compiler.release>
