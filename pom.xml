@@ -59,7 +59,7 @@
     </modules>
 
     <properties>
-        <qits.auth-core.version>2026.1208.225022</qits.auth-core.version>
+        <qits.auth-core.version>2026.1209.80039</qits.auth-core.version>
         <!-- The platform's shared rules, test scope only (qits-1754). ProviderStateCoverageTest is
              what this repo takes it for. Published by qits-integrations-quarkus, like qits-auth-core
              above. -->
@@ -71,7 +71,7 @@
              way quarkus-opentelemetry already does for the REST client. Published by
              libs/qits-integrations-quarkus, same publisher as qits-auth-core and qits-db-core
              above. -->
-        <qits.http-core.version>2026.1208.225022</qits.http-core.version>
+        <qits.http-core.version>2026.1209.80039</qits.http-core.version>
         <!-- qits-telemetry-core (epic qits-428): the three OTLP/HTTP exporters as CDI beans whose
              header supplier carries the `qits` oidc client's current bearer, so spans, logs and
              metrics reach qits-observability at its edge host. Published by
@@ -87,7 +87,7 @@
              `eventstream` datasource and Flyway lineage, declared in .config/qits/deployments.yml.
              qits-eventstream-contracts, its pact kit (EventstreamPactTest, test scope), always
              rides the same version. -->
-        <qits.eventstream.version>2026.1208.232913</qits.eventstream.version>
+        <qits.eventstream.version>2026.1209.91208</qits.eventstream.version>
         <!-- The two shared libraries the byte plane was carved into. Published from their own
              repositories (libs/qits-blobstore, libs/qits-registries) and consumed here like any
              other artifact.
@@ -99,8 +99,8 @@
              reactor and ships on its version. The coordinate is unchanged, the config keys are
              unchanged, and the store's packages are eu.wohlben.qits.blobstore.* — so the pins
              cannot be moved one at a time. -->
-        <qits.blobstore.version>2026.1208.233952</qits.blobstore.version>
-        <qits.registries.version>2026.1208.233952</qits.registries.version>
+        <qits.blobstore.version>2026.1209.83154</qits.blobstore.version>
+        <qits.registries.version>2026.1209.83154</qits.registries.version>
         <!-- The platform's datasource resilience baseline: qits-db-core carries PatientPgDriver,
              which the datasource block in the artifacts jar's microprofile-config.properties names,
              and DbRetry. Published by libs/qits-integrations-quarkus, so it is one of the few
