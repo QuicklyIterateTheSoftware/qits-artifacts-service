@@ -1,5 +1,7 @@
 package eu.wohlben.qits.artifacts.gc;
 
+import eu.wohlben.qits.artifacts.control.DaemonBinariesProfile;
+import eu.wohlben.qits.artifacts.control.DaemonRegistryCollection;
 import eu.wohlben.qits.artifacts.control.DocsProfile;
 import eu.wohlben.qits.artifacts.control.DocsRegistryCollection;
 import eu.wohlben.qits.artifacts.control.MavenLayout;
@@ -12,6 +14,7 @@ import eu.wohlben.qits.artifacts.control.OciRegistryCollection;
 import eu.wohlben.qits.artifacts.control.SbomProfile;
 import eu.wohlben.qits.artifacts.control.SbomRegistryCollection;
 import eu.wohlben.qits.artifacts.entity.ContentHash;
+import eu.wohlben.qits.artifacts.entity.DaemonBinary;
 import eu.wohlben.qits.artifacts.entity.DocsSite;
 import eu.wohlben.qits.artifacts.entity.DocsSiteId;
 import eu.wohlben.qits.artifacts.entity.NpmDistTag;
@@ -23,6 +26,7 @@ import eu.wohlben.qits.artifacts.entity.SbomDocument;
 import eu.wohlben.qits.artifacts.gc.dto.ApplicationPurgeReport;
 import eu.wohlben.qits.artifacts.gc.dto.PurgedPackage;
 import eu.wohlben.qits.artifacts.persistence.ContentHashRepository;
+import eu.wohlben.qits.artifacts.persistence.DaemonBinaryRepository;
 import eu.wohlben.qits.artifacts.persistence.DocsSiteRepository;
 import eu.wohlben.qits.artifacts.persistence.MavenArtifactRepository;
 import eu.wohlben.qits.artifacts.persistence.NpmDistTagRepository;
@@ -95,9 +99,14 @@ import java.util.regex.Pattern;
  * naming no repository therefore removes nothing — the application's name alone attributes no
  * version.
  *
- * <p><b>The candidates are an equality on a naming convention, never a prefix</b> ({@code
- * qits-system} is a prefix of other repositories' names). With {@code A} the application and
- * {@code R} each repository named:
+ * <p><b>Two sources of candidates.</b> First, every package whose {@code release_origin} names a
+ * repository the request names, whatever the package is called, in every store type (qits-3629:
+ * {@code qits-workspaces-runner-daemon} published {@code
+ * eu.wohlben.qits:qits-workspaces-runner-protocol}, which matches no naming rule). Second, a naming
+ * convention, which still finds a docs version attributed only by its metadata and a content hash
+ * or SBOM that outlived its package. Either way, each version is judged as above. The convention is
+ * an equality, never a prefix ({@code qits-system} is a prefix of other repositories' names). With
+ * {@code A} the application and {@code R} each repository named:
  *
  * <ul>
  *   <li><b>docs</b> — every site {@code @<scope>/<A>} or {@code @<scope>/<R>} (changelogs, contracts
@@ -120,6 +129,7 @@ import java.util.regex.Pattern;
  *       tag goes, every manifest of the image goes as well; when one survives, only the manifests a
  *       removed tag named and no surviving tag names go, and every other untagged manifest stays.
  *       An image with no tag at all has no recorded repository and keeps its manifests.
+ *   <li><b>daemon</b> — the daemons {@code <A>} and {@code <R>}.
  *   <li><b>sbom</b> — every document describing a package the rules above name ({@code maven} as
  *       {@code groupId:artifactId}, {@code npm}), the image ({@code docker}, {@code
  *       <images-repository>/<A>}) or a daemon {@code <A>}/{@code <R>}, judged by the recorded
@@ -158,6 +168,7 @@ public class ApplicationPurge {
   private static final String MAVEN_ORIGIN = "maven";
   private static final String NPM_ORIGIN = "npm";
   private static final String DOCKER_ORIGIN = "docker";
+  private static final String DAEMON_ORIGIN = "daemon";
 
   private static final Comparator<PurgedPackage> ORDER =
       Comparator.comparing(PurgedPackage::type)
@@ -175,6 +186,8 @@ public class ApplicationPurge {
   @Inject OciTagRepository ociTags;
   @Inject OciManifestRepository ociManifests;
   @Inject OciRegistryCollection oci;
+  @Inject DaemonBinaryRepository daemonBinaries;
+  @Inject DaemonRegistryCollection daemons;
   @Inject SbomDocumentRepository sbomDocuments;
   @Inject SbomRegistryCollection sboms;
   @Inject ContentHashRepository contentHashes;
@@ -200,7 +213,8 @@ public class ApplicationPurge {
       Log.infof("application purge of %s names no repository: nothing is removed", application);
       return new ApplicationPurgeReport(application, List.of());
     }
-    Targets targets = new Targets(application, named);
+    Targets targets =
+        new Targets(application, named, releaseOrigins.packagesPublishedBy(named));
 
     List<ArtifactRepository> stores = repositories.listAll();
     List<String> imageRepositories = namesOf(stores, OciImagesProfile.KEY);
@@ -215,7 +229,12 @@ public class ApplicationPurge {
       purgeNpm(repository, targets, removed);
     }
     for (String repository : imageRepositories) {
-      purgeImage(repository, targets, removed);
+      for (String image : targets.images(repository)) {
+        purgeImage(repository, image, targets, removed);
+      }
+    }
+    for (String repository : namesOf(stores, DaemonBinariesProfile.KEY)) {
+      purgeDaemons(repository, targets, removed);
     }
     for (String repository : namesOf(stores, SbomProfile.KEY)) {
       purgeSboms(repository, targets, imageRepositories, removed);
@@ -316,7 +335,7 @@ public class ApplicationPurge {
         docsSites.metadataValues(repository, MetadataKeys.GIT_REPOSITORY_NAME);
     Set<String> sites = new TreeSet<>();
     for (String site : docsSites.listNames(repository)) {
-      if (targets.namesSite(site)) {
+      if (targets.namesSite(site) || targets.published(DOCS_ORIGIN).contains(site)) {
         sites.add(site);
       }
     }
@@ -359,14 +378,17 @@ public class ApplicationPurge {
   // --- maven -----------------------------------------------------------------------------------
 
   private void purgeMaven(String repository, Targets targets, List<PurgedPackage> removed) {
-    Map<String, MavenCandidate> byArtifact = new TreeMap<>();
+    Map<String, MavenCandidate> byPackage = new TreeMap<>();
     for (String path : mavenArtifacts.listPaths(repository)) {
-      String artifactId = platformArtifactIdOf(path);
-      if (artifactId == null || !targets.namesMavenArtifact(artifactId)) {
+      MavenLayout.ArtifactPath parsed = MavenLayout.parse(path);
+      String packageName =
+          parsed == null
+              ? artifactLevelOwner(path, targets)
+              : parsed.groupId() + ":" + parsed.artifactId();
+      if (packageName == null || !targets.namesMavenPackage(packageName)) {
         continue;
       }
-      MavenCandidate candidate = byArtifact.computeIfAbsent(artifactId, key -> new MavenCandidate());
-      MavenLayout.ArtifactPath parsed = MavenLayout.parse(path);
+      MavenCandidate candidate = byPackage.computeIfAbsent(packageName, key -> new MavenCandidate());
       if (parsed == null) {
         candidate.artifactLevelPaths.add(path);
       } else {
@@ -378,14 +400,12 @@ public class ApplicationPurge {
     for (ContentHash row :
         contentHashes.<ContentHash>list(
             "repository = ?1 and ecosystem = ?2", repository, MAVEN_ECOSYSTEM)) {
-      String artifactId = platformArtifactIdOfName(row.packageName);
-      if (artifactId != null && targets.namesMavenArtifact(artifactId)) {
-        byArtifact.computeIfAbsent(artifactId, key -> new MavenCandidate()).hashed.add(row.version);
+      if (targets.namesMavenPackage(row.packageName)) {
+        byPackage.computeIfAbsent(row.packageName, key -> new MavenCandidate()).hashed.add(row.version);
       }
     }
-    byArtifact.forEach(
-        (artifactId, candidate) -> {
-          String packageName = MAVEN_GROUP + ":" + artifactId;
+    byPackage.forEach(
+        (packageName, candidate) -> {
           Recorded recorded = recorded(MAVEN_ORIGIN, packageName);
           Set<String> versions = new TreeSet<>(candidate.pathsByVersion.keySet());
           versions.addAll(candidate.hashed);
@@ -428,6 +448,31 @@ public class ApplicationPurge {
   }
 
   /**
+   * The {@code groupId:artifactId} an artifact-level file ({@code maven-metadata.xml} and its
+   * checksums, which {@link MavenLayout#parse} cannot read) belongs to, or null. A published
+   * coordinate owns the files directly in its artifact directory; otherwise the segment after the
+   * platform group names it, as {@link #platformArtifactIdOf} reads it.
+   */
+  private static String artifactLevelOwner(String path, Targets targets) {
+    for (String packageName : targets.published(MAVEN_ORIGIN)) {
+      int colon = packageName.indexOf(':');
+      if (colon < 0) {
+        continue;
+      }
+      String directory =
+          packageName.substring(0, colon).replace('.', '/')
+              + "/"
+              + packageName.substring(colon + 1)
+              + "/";
+      if (path.startsWith(directory) && path.indexOf('/', directory.length()) < 0) {
+        return packageName;
+      }
+    }
+    String artifactId = platformArtifactIdOf(path);
+    return artifactId == null ? null : MAVEN_GROUP + ":" + artifactId;
+  }
+
+  /**
    * The artifactId of a path in the platform's own group, or null for any other group. A path the
    * layout parses decides by its parsed group, so {@code eu/wohlben/qits/x/foo/1/foo-1.jar} is
    * {@code eu.wohlben.qits.x:foo} and never artifact {@code x}. What it cannot parse — the
@@ -454,7 +499,9 @@ public class ApplicationPurge {
   // --- npm -------------------------------------------------------------------------------------
 
   private void purgeNpm(String repository, Targets targets, List<PurgedPackage> removed) {
-    for (String packageName : targets.npmPackages()) {
+    Set<String> candidates = new TreeSet<>(targets.npmPackages());
+    candidates.addAll(targets.published(NPM_ORIGIN));
+    for (String packageName : candidates) {
       Set<String> published = new TreeSet<>();
       for (Object[] row : npmVersions.listVersionRows(repository, packageName)) {
         published.add((String) row[0]);
@@ -511,8 +558,8 @@ public class ApplicationPurge {
 
   // --- oci -------------------------------------------------------------------------------------
 
-  private void purgeImage(String repository, Targets targets, List<PurgedPackage> removed) {
-    String image = targets.application();
+  private void purgeImage(
+      String repository, String image, Targets targets, List<PurgedPackage> removed) {
     String packageName = repository + "/" + image;
     List<OciTag> tags = ociTags.listByImage(repository, image);
     List<String> digests =
@@ -561,6 +608,32 @@ public class ApplicationPurge {
     removed.add(new PurgedPackage("oci", repository, image, List.copyOf(versions)));
   }
 
+  // --- daemon ----------------------------------------------------------------------------------
+
+  private void purgeDaemons(String repository, Targets targets, List<PurgedPackage> removed) {
+    for (String name : targets.daemons()) {
+      List<String> versions =
+          daemonBinaries.listVersions(repository, name).stream()
+              .map((DaemonBinary row) -> row.version)
+              .sorted()
+              .toList();
+      if (versions.isEmpty()) {
+        continue;
+      }
+      Recorded recorded = recorded(DAEMON_ORIGIN, name);
+      List<String> going =
+          versions.stream()
+              .filter(version -> recordedByNamedOnly(targets, DAEMON_ORIGIN, name, version, recorded))
+              .toList();
+      if (going.isEmpty()) {
+        continue;
+      }
+      QuarkusTransaction.requiringNew()
+          .run(() -> going.forEach(version -> daemons.collect(repository, name, version)));
+      removed.add(new PurgedPackage("daemon", repository, name, going));
+    }
+  }
+
   // --- sbom ------------------------------------------------------------------------------------
 
   private void purgeSboms(
@@ -607,8 +680,47 @@ public class ApplicationPurge {
         .toList();
   }
 
-  /** The application and the repositories named with it, and the rules that match their names. */
-  record Targets(String application, Set<String> repositories) {
+  /**
+   * The application, the repositories named with it, every package {@code release_origin} records
+   * one of them as publishing ({@code publishedByType}, by package type), and the naming rules.
+   */
+  record Targets(
+      String application, Set<String> repositories, Map<String, Set<String>> publishedByType) {
+
+    /** Every package of {@code packageType} a named repository is recorded as publishing. */
+    Set<String> published(String packageType) {
+      return publishedByType.getOrDefault(packageType, Set.of());
+    }
+
+    /** A maven {@code groupId:artifactId} a publisher record or the convention names. */
+    boolean namesMavenPackage(String packageName) {
+      if (published(MAVEN_ORIGIN).contains(packageName)) {
+        return true;
+      }
+      String artifactId = platformArtifactIdOfName(packageName);
+      return artifactId != null && namesMavenArtifact(artifactId);
+    }
+
+    /** The image {@code <A>}, and every image of {@code imagesRepository} a publisher record names. */
+    Set<String> images(String imagesRepository) {
+      Set<String> images = new TreeSet<>();
+      images.add(application);
+      String prefix = imagesRepository + "/";
+      for (String packageName : published(DOCKER_ORIGIN)) {
+        if (packageName.startsWith(prefix) && packageName.length() > prefix.length()) {
+          images.add(packageName.substring(prefix.length()));
+        }
+      }
+      return images;
+    }
+
+    /** The daemons {@code <A>} and {@code <R>}, and every daemon a publisher record names. */
+    Set<String> daemons() {
+      Set<String> names = new TreeSet<>(repositories);
+      names.add(application);
+      names.addAll(published(DAEMON_ORIGIN));
+      return names;
+    }
 
     /** {@code @<scope>/<A>} or {@code @<scope>/<R>}: the part after the first slash, exactly. */
     boolean namesSite(String site) {
@@ -648,11 +760,11 @@ public class ApplicationPurge {
     }
 
     boolean namesSbom(String packageType, String packageName, List<String> imageRepositories) {
+      if (published(packageType).contains(packageName)) {
+        return true;
+      }
       return switch (packageType) {
-        case "maven" -> {
-          String artifactId = platformArtifactIdOfName(packageName);
-          yield artifactId != null && namesMavenArtifact(artifactId);
-        }
+        case "maven" -> namesMavenPackage(packageName);
         case "npm" -> npmPackages().contains(packageName);
         case "docker" ->
             imageRepositories.stream()
