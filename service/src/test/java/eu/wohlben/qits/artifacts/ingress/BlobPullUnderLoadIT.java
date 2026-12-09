@@ -18,6 +18,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
@@ -62,6 +63,9 @@ class BlobPullUnderLoadIT {
     return ownIdp;
   }
 
+  /** The password of the test root's trust store; it guards nothing. */
+  private static final String ROOTS_PASSWORD = "test-roots";
+
   /** The packaged-process profile, with direct ingress on: TLS on 443 and the gate. */
   public static class Direct implements QuarkusTestProfile {
     @Override
@@ -69,10 +73,18 @@ class BlobPullUnderLoadIT {
       Map<String, String> overrides =
           new LinkedHashMap<>(new PackagedProcessIT.TargetDirState().getConfigOverrides());
       MockIdp idp = idp();
+      Path roots;
       try {
         TlsFiles files =
             new TlsFiles(Files.createDirectories(Path.of("target", "load-it-tls")));
         files.write(1);
+        roots = Files.createDirectories(Path.of("target", "load-it-tls")).resolve("roots.p12");
+        KeyStore store = KeyStore.getInstance("PKCS12");
+        store.load(null, null);
+        store.setCertificateEntry("test-root", TestCa.ROOT);
+        try (OutputStream out = Files.newOutputStream(roots)) {
+          store.store(out, ROOTS_PASSWORD.toCharArray());
+        }
         overrides.put("QITS_TLS_CERT_FILE", files.cert.toAbsolutePath().toString());
         overrides.put("QITS_TLS_KEY_FILE", files.key.toAbsolutePath().toString());
       } catch (Exception e) {
@@ -90,9 +102,17 @@ class BlobPullUnderLoadIT {
       overrides.put("quarkus.oidc.token.issuer", idp.issuer());
       overrides.put("qits.auth.machine.required", "true");
       // The live caps (docker/entrypoint.sh).
+      // qits-certificates-client (qits-3258) checks the deployer's files against the JDK's trust
+      // store, and a packaged process cannot select a test bean: the process trusts the test root
+      // as its JDK trust store, and never fetches, which this test does not need.
+      overrides.put("qits.certificates.client.enabled", "false");
       overrides.put(
           "quarkus.test.arg-line",
-          "-Xmx1024m -XX:MaxDirectMemorySize=768m -Dio.netty.maxDirectMemory=805306368");
+          "-Xmx1024m -XX:MaxDirectMemorySize=768m -Dio.netty.maxDirectMemory=805306368"
+              + " -Djavax.net.ssl.trustStore="
+              + roots.toAbsolutePath()
+              + " -Djavax.net.ssl.trustStoreType=PKCS12 -Djavax.net.ssl.trustStorePassword="
+              + ROOTS_PASSWORD);
       return overrides;
     }
   }

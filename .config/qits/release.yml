@@ -30,6 +30,8 @@ contracts:
     qits-projects-service: { packages: [maven] }
     qits-idp-service: { packages: [maven] }
     qits-events-service: { packages: [maven] }
+    # qits-3258: qits-certificates-client's fetch (contracts/consumer/CertificatesPactTest).
+    qits-certificates-service: { packages: [maven] }
 userflows: qits-artifacts
 
 # THE VERIFY HERE RUNS THE USER STORIES, which drive the real npm, mvn, skopeo, curl and tar. So the
