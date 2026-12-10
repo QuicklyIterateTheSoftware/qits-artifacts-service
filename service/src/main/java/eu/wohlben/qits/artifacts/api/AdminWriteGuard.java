@@ -51,11 +51,14 @@ public class AdminWriteGuard implements ContainerRequestFilter {
    * /applications/{application}/purge} (qits-1941), past every pin and grace — so it is listed with
    * its first resource rather than after it.
    *
+   * <p>{@code migration} holds {@code POST /migration/forget} (qits-3560), which deletes what
+   * qits-artifacts-goservice has copied. Temporary, like the door.
+   *
    * <p>{@code mirror-upstreams} was here and is gone with the controller: which public registry a
    * cache dials on a miss is qits-platform-mirror's decision now, and so is guarding it.
    */
   private static final Set<String> GUARDED_PREFIXES =
-      Set.of("repositories", "store", "gc", "applications");
+      Set.of("repositories", "store", "gc", "applications", "migration");
 
   @Inject MachineAuth machineAuth;
 

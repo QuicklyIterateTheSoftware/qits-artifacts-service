@@ -451,6 +451,16 @@ class ConsumerPactVerificationTest {
     return states.params(ProviderStates.AN_APPLICATION_WITH_PUBLISHED_ARTIFACTS);
   }
 
+  @State(ProviderStates.A_DAEMON_HELD_FOR_THE_MIGRATION)
+  Map<String, String> aDaemonHeldForTheMigration() {
+    return states.params(ProviderStates.A_DAEMON_HELD_FOR_THE_MIGRATION);
+  }
+
+  @State(ProviderStates.A_DAEMON_THE_GO_SERVICE_HOLDS)
+  Map<String, String> aDaemonTheGoServiceHolds() {
+    return states.params(ProviderStates.A_DAEMON_THE_GO_SERVICE_HOLDS);
+  }
+
   @State(ProviderStates.A_STORE_HOLDING_EVERY_KIND)
   Map<String, String> aStoreHoldingEveryKind() {
     return states.params(ProviderStates.A_STORE_HOLDING_EVERY_KIND);

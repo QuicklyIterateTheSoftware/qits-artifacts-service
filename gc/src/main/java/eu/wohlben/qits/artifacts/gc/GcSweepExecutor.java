@@ -23,6 +23,8 @@ import java.util.Collection;
 import java.util.TreeMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 /**
  * The executed sweep: what the dry-run reports, done — plan, delete what the plan finds dead, unlink
@@ -92,6 +94,12 @@ public class GcSweepExecutor {
   @Inject RepositoryTypeProfiles repositoryTypes;
 
   /**
+   * Held by a sweep and by a migration forget ({@code ArtifactsMigration}, qits-3560), so the two
+   * never run at once in this process.
+   */
+  private final ReentrantLock runs = new ReentrantLock();
+
+  /**
    * One full run: every live pin, a fresh census, every registered strategy, the unlink loop, the
    * receipt.
    *
@@ -115,11 +123,24 @@ public class GcSweepExecutor {
    * unanswered, and the run ends here with nothing deleted.
    */
   public GcSweepReport sweep(GcSuppliedPins supplied) {
-    GcPins pins = pinSources.fetch(supplied);
-    if (!pins.complete()) {
-      return aborted(pins);
+    return exclusive(
+        () -> {
+          GcPins pins = pinSources.fetch(supplied);
+          if (!pins.complete()) {
+            return aborted(pins);
+          }
+          return execute(census.take(), strategies.stream().toList(), pins);
+        });
+  }
+
+  /** Runs {@code work} while no sweep and no other forget runs; waits for one that does. */
+  <T> T exclusive(Supplier<T> work) {
+    runs.lock();
+    try {
+      return work.get();
+    } finally {
+      runs.unlock();
     }
-    return execute(census.take(), strategies.stream().toList(), pins);
   }
 
   /**
@@ -274,7 +295,7 @@ public class GcSweepExecutor {
    * throw that record away to report something the next run will retry anyway. It is logged as a
    * warning, with the cause, and the receipt carries no disk figures rather than invented ones.
    */
-  private GcDiskReport compact() {
+  GcDiskReport compact() {
     try {
       BlobCompaction.CompactionResult result = compaction.compact();
       return new GcDiskReport(

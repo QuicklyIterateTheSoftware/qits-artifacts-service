@@ -150,6 +150,12 @@ public class ProviderStates {
   // qits-1941: the decommission of a retired application
   public static final String AN_APPLICATION_WITH_PUBLISHED_ARTIFACTS =
       "an application with published artifacts";
+  // qits-3560: the temporary migration to qits-artifacts-goservice — a census of a daemon and the
+  // forget of it. Two states over the same seeding, one per operation.
+  public static final String A_DAEMON_HELD_FOR_THE_MIGRATION =
+      "a daemon held for the migration";
+  public static final String A_DAEMON_THE_GO_SERVICE_HOLDS =
+      "a daemon the go service already holds";
   // qits-2316: qits-landing-app's artifacts store page — the repository listing and each kind's
   // explorer listing, once over a store holding one artifact of every kind and once over one that
   // holds none on the contract coordinates.
@@ -247,6 +253,24 @@ public class ProviderStates {
 
   /** The CLI's published release: a version {@code qits update} accepts as one (digits and dots). */
   static final String CLI_VERSION = "2100.1.0";
+
+  /**
+   * The daemon the migration states seed (qits-3560): one version, published and stored long
+   * before the blob grace window, so a forget may take it.
+   */
+  static final String MIGRATED_DAEMON = "contract-migrated-daemon";
+
+  static final String MIGRATED_DAEMON_VERSION = "2026.5.0";
+
+  /** The forget body naming {@link #MIGRATED_DAEMON}'s one version. */
+  public static final String MIGRATION_FORGET_BODY =
+      "{\"items\":[{\"type\":\"daemon-binaries\",\"repository\":\""
+          + ArtifactsRepositorySeeder.DAEMONS
+          + "\",\"identity\":\""
+          + MIGRATED_DAEMON
+          + "@"
+          + MIGRATED_DAEMON_VERSION
+          + "\"}]}";
 
   /** The bytes a daemon publish sends — a stand-in for a binary, fixed so the digest is too. */
   public static final String DAEMON_BYTES = "contract-daemon 2026.3.0\n";
@@ -1268,6 +1292,8 @@ public class ProviderStates {
     states.put(THE_CLI_AS_A_DAEMON, this::theCliAsADaemon);
     states.put(AN_UNFILEABLE_PIN, this::anUnfileablePin);
     states.put(AN_APPLICATION_WITH_PUBLISHED_ARTIFACTS, this::anApplicationWithPublishedArtifacts);
+    states.put(A_DAEMON_HELD_FOR_THE_MIGRATION, this::aDaemonHeldForTheMigration);
+    states.put(A_DAEMON_THE_GO_SERVICE_HOLDS, this::aDaemonHeldForTheMigration);
     states.put(A_STORE_HOLDING_EVERY_KIND, this::aStoreHoldingEveryKind);
     states.put(A_STORE_WITH_NOTHING_PUBLISHED, this::aStoreWithNothingPublished);
     states.put(AN_IMAGE_WITH_AN_UNTAGGED_MANIFEST, this::anImageWithAnUntaggedManifest);
@@ -1319,7 +1345,10 @@ public class ProviderStates {
         .run(
             () -> {
               daemonBinaries
-                  .list("repository = ?1 and name in ?2", DAEMONS, List.of(DAEMON, CLI_DAEMON))
+                  .list(
+                      "repository = ?1 and name in ?2",
+                      DAEMONS,
+                      List.of(DAEMON, CLI_DAEMON, MIGRATED_DAEMON))
                   .forEach(daemonBinaries::delete);
               sboms
                   .list(
@@ -1499,6 +1528,36 @@ public class ProviderStates {
   private Setup aDaemonWithTwoVersions() {
     seedTwoDaemonVersions();
     return new Setup(daemonParams(DAEMON_VERSION), List.of());
+  }
+
+  /**
+   * One version of {@link #MIGRATED_DAEMON}, its row and its blob aged ten years, so it is past the
+   * blob grace window: the census lists it, and a forget deletes the row and unlinks the blob.
+   */
+  private Setup aDaemonHeldForTheMigration() {
+    Instant longAgo = Instant.parse("2016-01-01T00:00:00Z");
+    DaemonBinary row =
+        daemonRow(
+            MIGRATED_DAEMON,
+            MIGRATED_DAEMON_VERSION,
+            MIGRATED_DAEMON + " " + MIGRATED_DAEMON_VERSION + "\n",
+            longAgo);
+    QuarkusTransaction.requiringNew()
+        .run(
+            () -> {
+              daemonBinaries.persist(row);
+              daemonBinaries
+                  .getEntityManager()
+                  .createNativeQuery("update blob set stored_at = ?1 where id = ?2")
+                  .setParameter(1, longAgo.atOffset(java.time.ZoneOffset.UTC))
+                  .setParameter(2, row.blobId)
+                  .executeUpdate();
+            });
+    Map<String, String> params = new TreeMap<>();
+    params.put("daemon", MIGRATED_DAEMON);
+    params.put("repository", DAEMONS);
+    params.put("version", MIGRATED_DAEMON_VERSION);
+    return new Setup(params, List.of());
   }
 
   /** The daemon repository exists; the daemon has no version in it. */

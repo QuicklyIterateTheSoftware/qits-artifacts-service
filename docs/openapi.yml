@@ -878,6 +878,69 @@ paths:
       security:
       - SecurityScheme:
         - qits:system
+  /artifacts/api/migration/census:
+    get:
+      operationId: migrationCensus
+      parameters:
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          format: int32
+      - name: type
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MigrationCensusPage"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Census
+      tags:
+      - Migration Controller
+      security:
+      - SecurityScheme:
+        - qits:system
+        - qits:admin
+  /artifacts/api/migration/forget:
+    post:
+      operationId: migrationForget
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MigrationForgetReport"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Forget
+      tags:
+      - Migration Controller
+      security:
+      - SecurityScheme:
+        - qits:system
   /artifacts/api/release-origins:
     get:
       operationId: listReleaseOrigins
@@ -2261,6 +2324,75 @@ components:
           format: int64
         publishedAt:
           $ref: "#/components/schemas/Instant"
+    MigrationBlob:
+      type: object
+      properties:
+        digest:
+          type: string
+        size:
+          type: integer
+          format: int64
+    MigrationCensusItem:
+      type: object
+      properties:
+        type:
+          type: string
+        repository:
+          type: string
+        identity:
+          type: string
+        blobs:
+          type: array
+          items:
+            $ref: "#/components/schemas/MigrationBlob"
+    MigrationCensusPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MigrationCensusItem"
+        nextCursor:
+          type: string
+    MigrationFailure:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/MigrationItem"
+        error:
+          type: string
+    MigrationForgetReport:
+      type: object
+      properties:
+        forgotten:
+          type: array
+          items:
+            $ref: "#/components/schemas/MigrationItem"
+        unknown:
+          type: array
+          items:
+            $ref: "#/components/schemas/MigrationItem"
+        failed:
+          type: array
+          items:
+            $ref: "#/components/schemas/MigrationFailure"
+        blobsUnlinked:
+          type: integer
+          format: int32
+        bytesUnlinked:
+          type: integer
+          format: int64
+        disk:
+          $ref: "#/components/schemas/GcDiskReport"
+    MigrationItem:
+      type: object
+      properties:
+        type:
+          type: string
+        repository:
+          type: string
+        identity:
+          type: string
     PackageSummary:
       type: object
       properties:
@@ -2393,4 +2525,4 @@ components:
       description: Authentication
 info:
   title: qits-artifacts API
-  version: 2026.1209.102943
+  version: 2026.1210.101215

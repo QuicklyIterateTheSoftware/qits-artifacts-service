@@ -193,6 +193,36 @@
           "site" : "BlobSweep.untouchable(Census)"
         },
         {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationBlob",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationCensusItem",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationCensusPage",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationFailure",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.forgetLocked(List)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationForgetReport",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.forgetLocked(List)"
+        },
+        {
           "type" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
           "kind" : "assembler",
           "via" : null,
@@ -237,6 +267,22 @@
           "method" : "GET",
           "path" : "/repositories/{repo}/daemons",
           "dto" : "eu.wohlben.qits.artifacts.api.DaemonBrowseController$ListDaemonsResponse",
+          "kind" : "returns",
+          "cardinality" : "collection"
+        },
+        {
+          "operationId" : "migrationCensus",
+          "method" : "GET",
+          "path" : "/migration/census",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.MigrationBlob",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "migrationForget",
+          "method" : "POST",
+          "path" : "/migration/forget",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.MigrationFailure",
           "kind" : "returns",
           "cardinality" : "collection"
         },
@@ -365,6 +411,36 @@
           "kind" : "via",
           "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
           "site" : "BlobSweep.untouchable(Census)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationBlob",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationCensusItem",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationCensusPage",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationFailure",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.forgetLocked(List)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationForgetReport",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.forgetLocked(List)"
         }
       ],
       "operations" : [
@@ -397,6 +473,22 @@
           "method" : "GET",
           "path" : "/repositories/{repo}/docs/{site:.+}/versions",
           "dto" : "eu.wohlben.qits.artifacts.api.DocsBrowseController$ListDocsVersionsResponse",
+          "kind" : "returns",
+          "cardinality" : "collection"
+        },
+        {
+          "operationId" : "migrationCensus",
+          "method" : "GET",
+          "path" : "/migration/census",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.MigrationBlob",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "migrationForget",
+          "method" : "POST",
+          "path" : "/migration/forget",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.MigrationFailure",
           "kind" : "returns",
           "cardinality" : "collection"
         },
@@ -459,6 +551,12 @@
           "site" : "ArtifactExplorerService.listDocsVersions(String, String)"
         },
         {
+          "type" : "eu.wohlben.qits.artifacts.gc.ArtifactsMigration$Held",
+          "kind" : "assembler",
+          "via" : null,
+          "site" : "ArtifactsMigration.held(String)"
+        },
+        {
           "type" : "eu.wohlben.qits.artifacts.gc.GcStrategy$Applied",
           "kind" : "assembler",
           "via" : null,
@@ -489,6 +587,36 @@
           "site" : "GcSweepExecutor.execute(Census, Collection, GcPins)"
         },
         {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationBlob",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.gc.ArtifactsMigration$Held",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationCensusItem",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.gc.ArtifactsMigration$Held",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationCensusPage",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.gc.ArtifactsMigration$Held",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationFailure",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.gc.ArtifactsMigration$Held",
+          "site" : "ArtifactsMigration.forgetLocked(List)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationForgetReport",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.gc.ArtifactsMigration$Held",
+          "site" : "ArtifactsMigration.forgetLocked(List)"
+        },
+        {
           "type" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
           "kind" : "assembler",
           "via" : null,
@@ -517,6 +645,22 @@
           "method" : "GET",
           "path" : "/repositories/{repo}/docs/{site:.+}/versions",
           "dto" : "eu.wohlben.qits.artifacts.api.DocsBrowseController$ListDocsVersionsResponse",
+          "kind" : "returns",
+          "cardinality" : "collection"
+        },
+        {
+          "operationId" : "migrationCensus",
+          "method" : "GET",
+          "path" : "/migration/census",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.MigrationBlob",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "migrationForget",
+          "method" : "POST",
+          "path" : "/migration/forget",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.MigrationFailure",
           "kind" : "returns",
           "cardinality" : "collection"
         },
@@ -753,6 +897,36 @@
           "site" : "BlobSweep.untouchable(Census)"
         },
         {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationBlob",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationCensusItem",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationCensusPage",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.census(String, String, Integer)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationFailure",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.forgetLocked(List)"
+        },
+        {
+          "type" : "eu.wohlben.qits.artifacts.gc.dto.MigrationForgetReport",
+          "kind" : "via",
+          "via" : "eu.wohlben.qits.artifacts.control.LiveBlobCensus$Census",
+          "site" : "ArtifactsMigration.forgetLocked(List)"
+        },
+        {
           "type" : "eu.wohlben.qits.artifacts.gc.dto.PurgedPackage",
           "kind" : "assembler",
           "via" : null,
@@ -783,6 +957,22 @@
           "dto" : "eu.wohlben.qits.artifacts.dto.StoreSummary",
           "kind" : "returns",
           "cardinality" : "single"
+        },
+        {
+          "operationId" : "migrationCensus",
+          "method" : "GET",
+          "path" : "/migration/census",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.MigrationBlob",
+          "kind" : "returns",
+          "cardinality" : "single"
+        },
+        {
+          "operationId" : "migrationForget",
+          "method" : "POST",
+          "path" : "/migration/forget",
+          "dto" : "eu.wohlben.qits.artifacts.gc.dto.MigrationFailure",
+          "kind" : "returns",
+          "cardinality" : "collection"
         },
         {
           "operationId" : "planGcRepositoriesWithSuppliedPins",

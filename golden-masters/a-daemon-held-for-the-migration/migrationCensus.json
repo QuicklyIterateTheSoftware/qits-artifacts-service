@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "type": "daemon-binaries",
+      "repository": "daemons",
+      "identity": "contract-migrated-daemon@2026.5.0",
+      "blobs": [
+        {
+          "digest": "sha256:32004dcfb5cab3eff6e591efe49f050de35492e0a8462f0dfd6fb621fee9247e",
+          "size": 34
+        }
+      ]
+    }
+  ],
+  "nextCursor": null
+}

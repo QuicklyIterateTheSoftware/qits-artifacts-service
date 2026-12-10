@@ -1,0 +1,24 @@
+{
+  "forgotten": [
+    {
+      "type": "daemon-binaries",
+      "repository": "daemons",
+      "identity": "contract-migrated-daemon@2026.5.0"
+    }
+  ],
+  "unknown": [],
+  "failed": [],
+  "blobsUnlinked": 0,
+  "bytesUnlinked": 0,
+  "disk": {
+    "state": "",
+    "blobTablesBytesBefore": 0,
+    "blobTablesBytesAfter": 0,
+    "databaseBytesBefore": 0,
+    "databaseBytesAfter": 0,
+    "segmentsDrained": 0,
+    "segmentsDropped": 0,
+    "segmentsHeld": 0,
+    "bytesMoved": 0
+  }
+}

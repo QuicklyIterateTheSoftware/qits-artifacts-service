@@ -185,6 +185,31 @@ class AdminWriteGuardTest {
   }
 
   @Test
+  void theMigrationForgetIsGuardedLikeThePurge() {
+    // qits-3560: the forget deletes, so `migration` is in the prefix set.
+    String forget = "/artifacts/api/migration/forget";
+    String body = "{\"items\":[]}";
+    given().contentType(ContentType.JSON).body(body).when().post(forget).then().statusCode(401);
+    given()
+        .header("Authorization", bearer(MachineTokens.forAdmin()))
+        .contentType(ContentType.JSON)
+        .body(body)
+        .when()
+        .post(forget)
+        .then()
+        .statusCode(403);
+    given()
+        .header("Authorization", bearer(MachineTokens.forSystem()))
+        .contentType(ContentType.JSON)
+        .body(body)
+        .when()
+        .post(forget)
+        .then()
+        .statusCode(200)
+        .body("forgotten", org.hamcrest.Matchers.empty());
+  }
+
+  @Test
   void theMachineIdentityMayPostTheGcPlanItIsAllowedToSweep() {
     // qits-platform-orchestrator authenticates as qits:system and never holds
     // qits:admin, so a qits:admin-only POST /gc/plan would 403 the one caller the route exists for
