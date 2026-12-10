@@ -163,7 +163,7 @@
              scope, read off the classpath by ProviderGoldenMasters. Moved by qits-maintenance like
              every other pin; do not hand-edit them to chase a release. -->
         <qits.deployments-golden-masters.version>2026.1210.102255</qits.deployments-golden-masters.version>
-        <qits.ci-golden-masters.version>2026.1207.230502</qits.ci-golden-masters.version>
+        <qits.ci-golden-masters.version>2026.1210.142431</qits.ci-golden-masters.version>
         <qits.maintenance-golden-masters.version>2026.1207.134310</qits.maintenance-golden-masters.version>
         <qits.workspaces-golden-masters.version>2026.1126.230805</qits.workspaces-golden-masters.version>
         <qits.projects-golden-masters.version>2026.1209.200940</qits.projects-golden-masters.version>
