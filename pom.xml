@@ -59,7 +59,7 @@
     </modules>
 
     <properties>
-        <qits.auth-core.version>2026.1209.170101</qits.auth-core.version>
+        <qits.auth-core.version>2026.1210.75731</qits.auth-core.version>
         <!-- The platform's shared rules, test scope only (qits-1754). ProviderStateCoverageTest is
              what this repo takes it for. Published by qits-integrations-quarkus, like qits-auth-core
              above. -->
@@ -71,12 +71,12 @@
              way quarkus-opentelemetry already does for the REST client. Published by
              libs/qits-integrations-quarkus, same publisher as qits-auth-core and qits-db-core
              above. -->
-        <qits.http-core.version>2026.1209.170101</qits.http-core.version>
+        <qits.http-core.version>2026.1210.75731</qits.http-core.version>
         <!-- qits-telemetry-core (epic qits-428): the three OTLP/HTTP exporters as CDI beans whose
              header supplier carries the `qits` oidc client's current bearer, so spans, logs and
              metrics reach qits-observability at its edge host. Published by
              qits-integrations-quarkus, like qits-http-core above. -->
-        <qits.telemetry-core.version>2026.1106.507</qits.telemetry-core.version>
+        <qits.telemetry-core.version>2026.1210.75731</qits.telemetry-core.version>
         <!-- qits-ingress-core (qits-3260): TLS on 443 from the deployer's certificate (`tls:
              wildcard`), the gate the edge ran in front of this service, the docker /token realm,
              the session gate and CORS. Off until the deployer hands over the certificate; the
@@ -85,7 +85,7 @@
         <!-- qits-certificates-client (qits-3258): the public certificate held in memory, fetched
              from qits-certificates and served per handshake, so a new one needs no restart. Test
              scope: qits-certificates' golden masters, which its consumer pact is built from. -->
-        <qits.certificates-client.version>2026.1210.10411</qits.certificates-client.version>
+        <qits.certificates-client.version>2026.1210.90327</qits.certificates-client.version>
         <!-- qits-pact-consumer (qits-3258): CertificatesPactTest builds its pact from the golden
              masters with it. -->
         <qits.pact-consumer.version>2026.1205.2328</qits.pact-consumer.version>
@@ -95,7 +95,7 @@
              `eventstream` datasource and Flyway lineage, declared in .config/qits/deployments.yml.
              qits-eventstream-contracts, its pact kit (EventstreamPactTest, test scope), always
              rides the same version. -->
-        <qits.eventstream.version>2026.1209.172256</qits.eventstream.version>
+        <qits.eventstream.version>2026.1210.84450</qits.eventstream.version>
         <!-- The two shared libraries the byte plane was carved into. Published from their own
              repositories (libs/qits-blobstore, libs/qits-registries) and consumed here like any
              other artifact.
@@ -107,8 +107,8 @@
              reactor and ships on its version. The coordinate is unchanged, the config keys are
              unchanged, and the store's packages are eu.wohlben.qits.blobstore.* — so the pins
              cannot be moved one at a time. -->
-        <qits.blobstore.version>2026.1209.172804</qits.blobstore.version>
-        <qits.registries.version>2026.1209.172804</qits.registries.version>
+        <qits.blobstore.version>2026.1210.85008</qits.blobstore.version>
+        <qits.registries.version>2026.1210.85008</qits.registries.version>
         <!-- The platform's datasource resilience baseline: qits-db-core carries PatientPgDriver,
              which the datasource block in the artifacts jar's microprofile-config.properties names,
              and DbRetry. Published by libs/qits-integrations-quarkus, so it is one of the few
