@@ -89,7 +89,7 @@
         <!-- qits-pact-consumer (qits-3258): CertificatesPactTest builds its pact from the golden
              masters with it. -->
         <qits.pact-consumer.version>2026.1205.2328</qits.pact-consumer.version>
-        <qits.certificates-golden-masters.version>2026.1207.165839</qits.certificates-golden-masters.version>
+        <qits.certificates-golden-masters.version>2026.1210.35900</qits.certificates-golden-masters.version>
         <!-- The event bus client (qits-2990): the durable SoftwareRelease listener that records each
              released version's release request (bus/SoftwareReleaseOriginListener). It owns its own
              `eventstream` datasource and Flyway lineage, declared in .config/qits/deployments.yml.
