@@ -738,6 +738,29 @@ class GoldenMasterRecordingTest {
                       "/artifacts/api/applications/{application}/purge",
                       200)
                   .json("application/json", ProviderStates.PURGE_BODY)
+                  .build(),
+              // --- the temporary migration to qits-artifacts-goservice (qits-3560): the census
+              // of one type, kept to the state's daemon, and the forget of that daemon's version.
+              // The forget's figures and its compaction report are the whole store's.
+              op(
+                      ProviderStates.A_DAEMON_HELD_FOR_THE_MIGRATION,
+                      "migrationCensus",
+                      "GET",
+                      "/artifacts/api/migration/census",
+                      200)
+                  .query("type", "daemon-binaries")
+                  .query("limit", "500")
+                  .filtered("$.items", "daemon")
+                  .build(),
+              op(
+                      ProviderStates.A_DAEMON_THE_GO_SERVICE_HOLDS,
+                      "migrationForget",
+                      "POST",
+                      "/artifacts/api/migration/forget",
+                      200)
+                  .json("application/json", ProviderStates.MIGRATION_FORGET_BODY)
+                  .zeroNumbers()
+                  .blank("$.disk.state")
                   .build()),
               // --- the store explorer: qits-landing-app's artifacts store page (qits-2316) — the
               // repository listing, then each kind's listing in the repository that holds it
@@ -1273,11 +1296,14 @@ class GoldenMasterRecordingTest {
       // forward-auth dev user (epic qits-543, qits-1358): a sweep and a purge are the platform's
       // (qits:system), every read a signed-in operator's. The header is sent, not recorded, so the
       // golden master stays the consumer's shape; the open wires never ask for an identity. A
-      // blob upload is a CI run's alone (qits-3013), so it is sent as one.
+      // blob upload is a CI run's alone (qits-3013), so it is sent as one. A migration forget is
+      // the platform's too (qits-3560).
       request =
           request.header(
               "Authorization",
-              interaction.path().endsWith("/sweep") || interaction.path().endsWith("/purge")
+              interaction.path().endsWith("/sweep")
+                      || interaction.path().endsWith("/purge")
+                      || interaction.path().endsWith("/migration/forget")
                   ? SuiteBearers.platform()
                   : "POST".equals(interaction.method()) && interaction.path().endsWith("/blobs")
                       ? SuiteBearers.ciRun()

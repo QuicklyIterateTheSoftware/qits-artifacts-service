@@ -178,6 +178,35 @@
       ]
     },
     {
+      "name": "a daemon held for the migration",
+      "slug": "a-daemon-held-for-the-migration",
+      "params": {
+        "daemon": "contract-migrated-daemon",
+        "repository": "daemons",
+        "version": "2026.5.0"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "migrationCensus",
+          "method": "GET",
+          "path": "/artifacts/api/migration/census",
+          "query": {
+            "limit": "500",
+            "type": "daemon-binaries"
+          },
+          "status": 200,
+          "file": "a-daemon-held-for-the-migration/migrationCensus.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "listFilteredTo": "$.items"
+          }
+        }
+      ]
+    },
+    {
       "name": "a daemon nothing has published",
       "slug": "a-daemon-nothing-has-published",
       "params": {
@@ -226,6 +255,54 @@
               "$.publishedAt"
             ],
             "strings": [],
+            "listFilteredTo": null
+          }
+        }
+      ]
+    },
+    {
+      "name": "a daemon the go service already holds",
+      "slug": "a-daemon-the-go-service-already-holds",
+      "params": {
+        "daemon": "contract-migrated-daemon",
+        "repository": "daemons",
+        "version": "2026.5.0"
+      },
+      "dependsOn": [],
+      "operations": [
+        {
+          "operationId": "migrationForget",
+          "method": "POST",
+          "path": "/artifacts/api/migration/forget",
+          "contentType": "application/json",
+          "body": {
+            "items": [
+              {
+                "type": "daemon-binaries",
+                "repository": "daemons",
+                "identity": "contract-migrated-daemon@2026.5.0"
+              }
+            ]
+          },
+          "status": 200,
+          "file": "a-daemon-the-go-service-already-holds/migrationForget.json",
+          "frozen": {
+            "ids": [],
+            "instants": [],
+            "strings": [],
+            "volatile": [
+              "$.disk.state",
+              "$.blobsUnlinked",
+              "$.bytesUnlinked",
+              "$.disk.blobTablesBytesBefore",
+              "$.disk.blobTablesBytesAfter",
+              "$.disk.databaseBytesBefore",
+              "$.disk.databaseBytesAfter",
+              "$.disk.segmentsDrained",
+              "$.disk.segmentsDropped",
+              "$.disk.segmentsHeld",
+              "$.disk.bytesMoved"
+            ],
             "listFilteredTo": null
           }
         }
