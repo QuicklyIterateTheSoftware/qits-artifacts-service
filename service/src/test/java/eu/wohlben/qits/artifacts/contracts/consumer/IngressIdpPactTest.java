@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Test;
  * The direct-ingress gate's idp rows of {@link ConsumerContract} (qits-3260), made by
  * qits-ingress-core's own {@link IdpCalls} against the pact mock server, so the pact holds what the
  * library really sends. qits-mirror-service's test of the same name, on this repository's contract
- * table. It shares {@link IdpTokenMintPactTest}'s profile, and so its application and its mock
- * server port.
+ * table. It shares {@link IdpTokenMintPactTest}'s profile, and so its application and its {@link
+ * PactMockRelay}.
  */
 @QuarkusTest
 @TestProfile(IdpTokenMintPactTest.MockIdp.class)
@@ -113,9 +113,9 @@ class IngressIdpPactTest {
     PactVerificationResult result =
         ConsumerPactRunnerKt.runConsumerTest(
             ConsumerContract.pact(ConsumerContract.IDP, List.of(row)),
-            MockProviderConfig.Companion.httpConfig(
-                "127.0.0.1", IdpTokenMintPactTest.port(), PactSpecVersion.V4),
+            MockProviderConfig.Companion.httpConfig("127.0.0.1", 0, PactSpecVersion.V4),
             (mockServer, context) -> {
+              PactMockRelay.target(IdpTokenMintPactTest.RELAY, mockServer.getPort());
               body.run();
               return null;
             });

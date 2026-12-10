@@ -14,9 +14,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.restassured.response.Response;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.ServerSocket;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -28,8 +25,10 @@ import org.junit.jupiter.api.Test;
  * with what the mock answered.
  *
  * <p>A {@code @QuarkusTest}, unlike {@link ConsumerPactTest}: the relay is a Vert.x route handler,
- * so the honest way to run it is through the route. The mock server runs on a port this profile
- * picks before the application starts, because the relay reads its target from config.
+ * so the honest way to run it is through the route. The relay reads its target from config at
+ * boot, so this profile points it at a {@link PactMockRelay} held from before the application
+ * starts, and each row's mock server binds a port of its own that the relay forwards to
+ * (qits-3703).
  */
 @QuarkusTest
 @TestProfile(IdpConsumerPactTest.MockIdp.class)
@@ -39,29 +38,15 @@ class IdpConsumerPactTest {
     System.setProperty("pact_do_not_track", "true");
   }
 
-  /**
-   * The port the pact mock server listens on, chosen free once per JVM. Kept in a system property
-   * because the profile and the test instance load this class in two class loaders, and a plain
-   * static would pick two ports.
-   */
-  static final int PORT = sharedPort();
-
-  private static synchronized int sharedPort() {
-    String key = "qits.artifacts.test.mock-idp-port";
-    String chosen = System.getProperty(key);
-    if (chosen == null) {
-      chosen = String.valueOf(freePort());
-      System.setProperty(key, chosen);
-    }
-    return Integer.parseInt(chosen);
-  }
+  /** The {@link PactMockRelay} the application calls the mock idp through. */
+  static final String RELAY = "qits.artifacts.test.mock-idp";
 
   /** The relay pointed at the mock server; nothing else changes. */
   public static class MockIdp implements QuarkusTestProfile {
     @Override
     public Map<String, String> getConfigOverrides() {
       return Map.of(
-          "qits.artifacts.registry.idp-token-url", "http://127.0.0.1:" + PORT + "/idp/token");
+          "qits.artifacts.registry.idp-token-url", "http://127.0.0.1:" + port() + "/idp/token");
     }
   }
 
@@ -85,8 +70,9 @@ class IdpConsumerPactTest {
       PactVerificationResult result =
           ConsumerPactRunnerKt.runConsumerTest(
               pact,
-              MockProviderConfig.Companion.httpConfig("127.0.0.1", PORT, PactSpecVersion.V4),
+              MockProviderConfig.Companion.httpConfig("127.0.0.1", 0, PactSpecVersion.V4),
               (mockServer, context) -> {
+                PactMockRelay.target(RELAY, mockServer.getPort());
                 Response answer =
                     given()
                         .header("Authorization", params.get("authorization"))
@@ -110,11 +96,11 @@ class IdpConsumerPactTest {
     }
   }
 
-  private static int freePort() {
-    try (ServerSocket socket = new ServerSocket(0)) {
-      return socket.getLocalPort();
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+  /**
+   * The port the application calls the mock idp on: a {@link PactMockRelay} held for the JVM's
+   * life, forwarding to whichever port the running test's mock server bound (qits-3703).
+   */
+  static int port() {
+    return PactMockRelay.port(RELAY);
   }
 }

@@ -12,9 +12,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
@@ -30,8 +27,9 @@ import org.junit.jupiter.api.Test;
  * audience) is the shipped one, so the request the mock checks is the one the deployed process
  * sends. qits-docs-service's test of the same name, copied.
  *
- * <p>The port is a system property rather than a static field, because Quarkus instantiates the
- * profile in its own class loader, where a static field is a second copy with a second free port.
+ * <p>The client reads its idp from config at boot, so this profile points it at a {@link
+ * PactMockRelay} held from before the application starts, and the mock server binds a port of its
+ * own that the relay forwards to (qits-3703).
  */
 @QuarkusTest
 @TestProfile(IdpTokenMintPactTest.MockIdp.class)
@@ -41,7 +39,8 @@ class IdpTokenMintPactTest {
     System.setProperty("pact_do_not_track", "true");
   }
 
-  static final String PORT_PROPERTY = "qits.artifacts.test.mint-idp-port";
+  /** The {@link PactMockRelay} the application calls the mock idp through. */
+  static final String RELAY = "qits.artifacts.test.mint-idp";
 
   /** The mint row: the one idp row the GC plan triggers. */
   static ConsumerContract.Row mint() {
@@ -98,26 +97,20 @@ class IdpTokenMintPactTest {
     PactVerificationResult result =
         ConsumerPactRunnerKt.runConsumerTest(
             ConsumerContract.pact(ConsumerContract.IDP, List.of(row)),
-            MockProviderConfig.Companion.httpConfig("127.0.0.1", port(), PactSpecVersion.V4),
+            MockProviderConfig.Companion.httpConfig("127.0.0.1", 0, PactSpecVersion.V4),
             (mockServer, context) -> {
+              PactMockRelay.target(RELAY, mockServer.getPort());
               assertEquals(minted, bearer.token().orElseThrow());
               return null;
             });
     assertInstanceOf(PactVerificationResult.Ok.class, result, String.valueOf(result));
   }
 
-  /** The port the pact mock server listens on: chosen free once per JVM, whichever loader asks. */
-  static synchronized int port() {
-    String parked = System.getProperty(PORT_PROPERTY);
-    if (parked != null) {
-      return Integer.parseInt(parked);
-    }
-    try (ServerSocket socket = new ServerSocket(0)) {
-      int port = socket.getLocalPort();
-      System.setProperty(PORT_PROPERTY, String.valueOf(port));
-      return port;
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
+  /**
+   * The port the application calls the mock idp on: a {@link PactMockRelay} held for the JVM's
+   * life, forwarding to whichever port the running test's mock server bound (qits-3703).
+   */
+  static int port() {
+    return PactMockRelay.port(RELAY);
   }
 }
