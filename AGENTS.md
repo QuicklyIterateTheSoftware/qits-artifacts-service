@@ -729,6 +729,15 @@ Two things are npm's alone, and the plan is explicit that docker needs neither:
   costs nothing for a hosted tag and is what let both OCI types come through one door: an auxiliary
   row cleaned inside the funnel cannot be forgotten by a caller.
 
+**`GET /migration/census` and `POST /migration/forget` are temporary (qits-3560)** and go when this
+service retires. `gc/ArtifactsMigration` lists every identity of a type with its blobs, so
+qits-artifacts-goservice can check its copy, and forgets the identities it verified: each through
+the type's own delete path with no pins and no window, then `BlobSweep` and the compaction. It holds
+the same in-process lock as `GcSweepExecutor.sweep`. The blob grace still applies: it runs from
+`stored_at`, so released old blobs go at once, and an identity with a young row or blob is reported
+`failed` with its rows intact rather than left as a row-less blob. Identities are the GC plan's,
+except `docs` lists changelog sites too and `ci-baselines` is named `sha256:<hex>`.
+
 **`POST /applications/{application}/purge` is a decommission, not a sweep (qits-1941).**
 `gc/ApplicationPurge` removes what the repositories the body names published — docs sites, maven
 artifacts (golden masters and pacts), npm packages, the image and their SBOMs — through the same
@@ -1121,7 +1130,7 @@ the new store up either way, and the next release publishes clean.
 ## What not to "fix"
 
 - `AdminWriteGuard` matches on `getUriInfo().getPath()` against a **set** of prefixes —
-  `repositories`, `store`, `gc` and `applications` (`mirror-upstreams` was a fourth and went with its controller) — relative to the JAX-RS base, so it holds
+  `repositories`, `store`, `gc`, `applications` and `migration` (`mirror-upstreams` was a fourth and went with its controller) — relative to the JAX-RS base, so it holds
   whatever `quarkus.rest.path` is. It was `artifacts` until the resource `@Path`s dropped that segment (the gateway segment
   carries it now). **A resource added outside those prefixes is unguarded** — extend the set, do not
   assume it is covered. `store` holds only the read-only store summary today and is listed so that
