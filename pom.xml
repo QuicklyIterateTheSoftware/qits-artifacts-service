@@ -165,7 +165,7 @@
         <qits.deployments-golden-masters.version>2026.1210.102255</qits.deployments-golden-masters.version>
         <qits.ci-golden-masters.version>2026.1210.142431</qits.ci-golden-masters.version>
         <qits.maintenance-golden-masters.version>2026.1210.193633</qits.maintenance-golden-masters.version>
-        <qits.workspaces-golden-masters.version>2026.1126.230805</qits.workspaces-golden-masters.version>
+        <qits.workspaces-golden-masters.version>2026.1211.2012</qits.workspaces-golden-masters.version>
         <qits.projects-golden-masters.version>2026.1209.200940</qits.projects-golden-masters.version>
         <qits.idp-golden-masters.version>2026.1209.123506</qits.idp-golden-masters.version>
         <qits.maven.repository.url>https://registry.qits.wohlben.eu/artifacts/maven/maven</qits.maven.repository.url>
